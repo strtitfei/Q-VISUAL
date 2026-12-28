@@ -48,10 +48,6 @@ public final class QMenuScreen extends Screen {
                 hud.config.save();
             }, () -> mc.setScreen(new HudEditorScreen(hud, widget))));
         }
-        entries.add(new Entry("Settings", "Розгорнутий острів", () -> config.expanded, () -> {
-            config.expanded = !config.expanded;
-            config.save();
-        }, () -> mc.setScreen(new IslandScreen(island))));
     }
 
     public static Component text(String value) {
@@ -61,7 +57,6 @@ public final class QMenuScreen extends Screen {
         return Component.literal(value).withStyle(has ? INTER : Style.EMPTY);
     }
 
-    /** Гладкий заокруглений прямокутник у координатах GUI. */
     public static void round(GuiGraphics g, int x, int y, int w, int h, float r, int color) {
         float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
         g.pose().pushMatrix();
@@ -99,7 +94,7 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        round(g, px, py, pw, ph, 10, 0xF00C0C0E);
+        round(g, px, py, pw, ph, 10, 0xF00B0B0D);
         g.drawString(font, text("Q VISUAL"), px + 12, py + 12, 0xFFF4F5FA, false);
         for (int i = 0; i < CATEGORIES.length; i++) {
             int y = py + 32 + i * 20;
@@ -121,7 +116,7 @@ public final class QMenuScreen extends Screen {
             g.drawString(font, text(e.name), x + 8, y + 7, 0xFFE4E6EA, false);
             g.drawString(font, text("•••"), x + w - 52, y + 6, 0xFF8E9098, false);
             round(g, x + w - 32, y + 5, 24, 11, 5.5f, on ? 0xFFB8BCC4 : 0xFF3A3A41);
-            round(g, x + w - (on ? 18 : 31), y + 6, 9, 9, 4.5f, on ? 0xFF0C0C0E : 0xFF8E9098);
+            round(g, x + w - (on ? 18 : 31), y + 6, 9, 9, 4.5f, on ? 0xFF0B0B0D : 0xFF8E9098);
         }
         super.render(g, mouseX, mouseY, delta);
     }
