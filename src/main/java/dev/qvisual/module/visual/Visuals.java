@@ -1,6 +1,7 @@
 package dev.qvisual.module.visual;
 
 import com.google.gson.Gson;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -9,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
@@ -19,9 +22,15 @@ public final class Visuals {
         public boolean crosshair = false, dot = true, outline = false;
         public int length = 10, thickness = 2, gap = 6, crossColor = 0xF4F5FA, crossAlpha = 100;
         public int blockColor = 0xB8BCC4, blockAlpha = 100, blockWidth = 4;
+        public boolean time = false, trails = false;
+        public int hour = 12, trailType = 0, trailCount = 2;
     }
 
+    public static final String[] TRAIL_NAMES = {"сяйво", "вогонь", "синій вогонь", "серця",
+            "зелені іскри", "ноти"};
+
     private static Data data;
+    private static double lastX, lastY, lastZ;
 
     private Visuals() {}
 
@@ -69,6 +78,42 @@ public final class Visuals {
                     argb(d.blockAlpha, d.blockColor), d.blockWidth);
             return false;
         });
+
+        ClientTickEvents.END_CLIENT_TICK.register(Visuals::tick);
+    }
+
+    private static void tick(Minecraft mc) {
+        var level = mc.level;
+        var player = mc.player;
+        if (level == null || player == null || mc.isPaused()) return;
+        Data d = data();
+
+        if (d.time) {
+            // У Minecraft 0 тіків = 6:00.
+            long dayTime = Math.floorMod(d.hour - 6, 24) * 1000L;
+            level.setTimeFromServer(level.getGameTime(), dayTime, false);
+        }
+
+        double x = player.getX(), y = player.getY(), z = player.getZ();
+        double moved = (x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ);
+        lastX = x;
+        lastY = y;
+        lastZ = z;
+        // Без сліду, коли стоїте, після телепорту або в невидимості.
+        if (!d.trails || moved < 0.003 || moved > 64 || player.isInvisible() || player.isSpectator()) return;
+
+        ParticleOptions[] types = {ParticleTypes.END_ROD, ParticleTypes.FLAME,
+                ParticleTypes.SOUL_FIRE_FLAME, ParticleTypes.HEART,
+                ParticleTypes.HAPPY_VILLAGER, ParticleTypes.NOTE};
+        ParticleOptions particle = types[Math.floorMod(d.trailType, types.length)];
+        var random = player.getRandom();
+        for (int i = 0; i < Math.max(1, Math.min(6, d.trailCount)); i++) {
+            level.addParticle(particle,
+                    x + (random.nextDouble() - 0.5) * 0.4,
+                    y + 0.1 + random.nextDouble() * 0.3,
+                    z + (random.nextDouble() - 0.5) * 0.4,
+                    0, 0, 0);
+        }
     }
 
     private static int argb(int percent, int rgb) {
