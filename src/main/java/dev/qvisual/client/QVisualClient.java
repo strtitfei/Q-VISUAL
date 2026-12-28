@@ -22,8 +22,7 @@ public final class QVisualClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        IslandConfig config = IslandConfig.load();
-        IslandRenderer island = new IslandRenderer(config);
+        IslandRenderer island = new IslandRenderer(IslandConfig.load());
         HudRenderer hud = new HudRenderer(HudConfig.load());
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
@@ -32,16 +31,11 @@ public final class QVisualClient implements ClientModInitializer {
                 (graphics, delta) -> island.render(graphics));
 
         KeyMapping menu = key("Q VISUAL: меню", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        KeyMapping expand = key("Q VISUAL: розгорнути", GLFW.GLFW_KEY_RIGHT_ALT);
         KeyMapping editor = key("Q VISUAL: редактор HUD", GLFW.GLFW_KEY_RIGHT_CONTROL);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menu.consumeClick()) client.setScreen(new QMenuScreen(island, hud));
             while (editor.consumeClick()) client.setScreen(new HudEditorScreen(hud, Widget.ARMOR));
-            while (expand.consumeClick()) {
-                config.expanded = !config.expanded;
-                config.save();
-            }
         });
 
         ChatEditor.register(island, hud);
