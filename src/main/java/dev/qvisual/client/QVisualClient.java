@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.qvisual.config.HudConfig;
 import dev.qvisual.config.IslandConfig;
 import dev.qvisual.dynamicisland.IslandRenderer;
+import dev.qvisual.dynamicisland.Notifications;
 import dev.qvisual.gui.ChatEditor;
 import dev.qvisual.gui.QMenuScreen;
 import dev.qvisual.hud.HudEditorScreen;
@@ -24,6 +25,7 @@ public final class QVisualClient implements ClientModInitializer {
     public void onInitializeClient() {
         IslandRenderer island = new IslandRenderer(IslandConfig.load());
         HudRenderer hud = new HudRenderer(HudConfig.load());
+        Notifications.register(island, hud);
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, delta) -> hud.render(graphics));
