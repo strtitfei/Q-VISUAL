@@ -94,7 +94,6 @@ public final class HudRenderer {
         }
     }
 
-    /** Малює фон, запам'ятовує межі та залишає матрицю в координатах віджета. */
     private void begin(GuiGraphics g, Minecraft mc, Widget widget, HudConfig.Element e, int w, int h) {
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         int bw = Math.round(w * e.scale), bh = Math.round(h * e.scale);
