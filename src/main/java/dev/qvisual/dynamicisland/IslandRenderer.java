@@ -49,7 +49,6 @@ public final class IslandRenderer {
         boundsW = boundsH = 0;
         if (mc.player == null || mc.options.hideGui || (!config.enabled && preview == null)) return;
 
-        // Якщо inter.ttf відсутній, замість квадратиків буде стандартний шрифт.
         font = mc.getResourceManager().getResource(TTF).isPresent() ? INTER : Style.EMPTY;
 
         boolean big = preview != null ? preview : config.expanded;
@@ -168,7 +167,6 @@ public final class IslandRenderer {
         return (alpha << 24) | rgb;
     }
 
-    /** Значок Q: згладжене кільце з хвостиком. */
     private static void logo(GuiGraphics g, float ox, float oy, float p, int color) {
         float half = 0.75f * p;
         float cx = ox + 5.5f * p, cy = oy + 5f * p, radius = 4f * p;
@@ -206,8 +204,7 @@ public final class IslandRenderer {
         if (r > ir) pixel(g, ir, y, color, r - ir);
     }
 
-    private static void shape(GuiGraphics g, int w, int h, float r, int t, int inner, int border) {
-        // Без видимої рамки фон займає всю форму.
+    public static void shape(GuiGraphics g, int w, int h, float r, int t, int inner, int border) {
         if ((border >>> 24) == 0) t = 0;
         for (int row = 0; row < h; row++) {
             float py = row + 0.5f;
