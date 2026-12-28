@@ -23,6 +23,12 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 public final class QMenuScreen extends Screen {
+    // Прозорість: перші дві цифри після 0x (00 = невидимо, FF = суцільно).
+    private static final int PANEL = 0x990B0B0D;
+    private static final int CARD = 0x8018181B;
+    private static final int ACTIVE = 0xB026262B;
+
+    private static final int SIDE = 104, ROW = 28, TAB = 26;
     private static final String[] CATEGORIES = {"Combat", "Visuals", "HUD", "Utility", "Player", "Settings"};
     private static final Style INTER = Style.EMPTY.withFont(
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
@@ -68,11 +74,12 @@ public final class QMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(330, width - 10);
-        ph = Math.min(200, height - 10);
+        pw = Math.min(430, width - 10);
+        ph = Math.min(260, height - 10);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        EditBox search = new EditBox(font, px + 96, py + 12, pw - 108, 12, Component.literal("Пошук"));
+        EditBox search = new EditBox(font, px + SIDE + 8, py + 16, pw - SIDE - 24, 12,
+                Component.literal("Пошук"));
         search.setBordered(false);
         search.setHint(text("Пошук модулів..."));
         search.setValue(query);
@@ -89,34 +96,40 @@ public final class QMenuScreen extends Screen {
     }
 
     private int rows() {
-        return (ph - 38) / 24;
+        return (ph - 48) / ROW;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        // Без розмиття й затемнення, щоб гру було видно крізь меню.
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        round(g, px, py, pw, ph, 10, 0xF00B0B0D);
-        g.drawString(font, text("Q VISUAL"), px + 12, py + 12, 0xFFF4F5FA, false);
+        round(g, px, py, pw, ph, 14, PANEL);
+        g.drawString(font, text("Q VISUAL"), px + 16, py + 16, 0xFFF4F5FA, false);
         for (int i = 0; i < CATEGORIES.length; i++) {
-            int y = py + 32 + i * 20;
+            int y = py + 44 + i * TAB;
+            if (y + 22 > py + ph) break;
             boolean active = query.isEmpty() && CATEGORIES[i].equals(category);
-            if (active) round(g, px + 6, y, 78, 18, 6, 0xFF26262B);
-            g.drawString(font, text(CATEGORIES[i]), px + 14, y + 5, active ? 0xFFF4F5FA : 0xFF8E9098, false);
+            if (active) round(g, px + 8, y, SIDE - 16, 22, 8, ACTIVE);
+            g.drawString(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFA0A2AA, false);
         }
-        round(g, px + 90, py + 6, pw - 96, 20, 6, 0xFF18181B);
+        round(g, px + SIDE, py + 9, pw - SIDE - 8, 24, 8, CARD);
 
         List<Entry> list = visible();
         if (list.isEmpty()) {
-            g.drawString(font, text("Ще немає модулів"), px + 100, py + 40, 0xFF8E9098, false);
+            g.drawString(font, text("Ще немає модулів"), px + SIDE + 10, py + 52, 0xFFA0A2AA, false);
         }
         for (int i = scroll; i < list.size() && i < scroll + rows(); i++) {
             Entry e = list.get(i);
-            int x = px + 90, y = py + 32 + (i - scroll) * 24, w = pw - 96;
+            int x = px + SIDE, y = py + 42 + (i - scroll) * ROW, w = pw - SIDE - 8;
             boolean on = e.on.getAsBoolean();
-            round(g, x, y, w, 21, 6, 0xFF18181B);
-            g.drawString(font, text(e.name), x + 8, y + 7, 0xFFE4E6EA, false);
-            g.drawString(font, text("•••"), x + w - 52, y + 6, 0xFF8E9098, false);
-            round(g, x + w - 32, y + 5, 24, 11, 5.5f, on ? 0xFFB8BCC4 : 0xFF3A3A41);
-            round(g, x + w - (on ? 18 : 31), y + 6, 9, 9, 4.5f, on ? 0xFF0B0B0D : 0xFF8E9098);
+            round(g, x, y, w, 25, 8, CARD);
+            g.drawString(font, text(e.name), x + 10, y + 9, 0xFFF4F5FA, false);
+            g.drawString(font, text("•••"), x + w - 62, y + 8, 0xFFA0A2AA, false);
+            round(g, x + w - 38, y + 6, 28, 13, 6.5f, on ? 0xFFB8BCC4 : 0xB03A3A41);
+            round(g, x + w - (on ? 22 : 36), y + 7, 11, 11, 5.5f, on ? 0xFF0B0B0D : 0xFFA0A2AA);
         }
         super.render(g, mouseX, mouseY, delta);
     }
@@ -126,8 +139,8 @@ public final class QMenuScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) return true;
         double mx = event.x(), my = event.y();
         for (int i = 0; i < CATEGORIES.length; i++) {
-            int y = py + 32 + i * 20;
-            if (mx >= px + 6 && mx < px + 84 && my >= y && my < y + 18) {
+            int y = py + 44 + i * TAB;
+            if (mx >= px + 8 && mx < px + SIDE - 8 && my >= y && my < y + 22 && y + 22 <= py + ph) {
                 category = CATEGORIES[i];
                 scroll = 0;
                 query = "";
@@ -137,9 +150,9 @@ public final class QMenuScreen extends Screen {
         }
         List<Entry> list = visible();
         for (int i = scroll; i < list.size() && i < scroll + rows(); i++) {
-            int x = px + 90, y = py + 32 + (i - scroll) * 24, w = pw - 96;
-            if (mx >= x && mx < x + w && my >= y && my < y + 21) {
-                if (event.button() == 1 || (mx >= x + w - 58 && mx < x + w - 36)) {
+            int x = px + SIDE, y = py + 42 + (i - scroll) * ROW, w = pw - SIDE - 8;
+            if (mx >= x && mx < x + w && my >= y && my < y + 25) {
+                if (event.button() == 1 || (mx >= x + w - 70 && mx < x + w - 42)) {
                     list.get(i).open.run();
                 } else {
                     list.get(i).toggle.run();
