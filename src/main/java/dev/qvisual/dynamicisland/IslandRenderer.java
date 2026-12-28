@@ -22,7 +22,7 @@ public final class IslandRenderer {
     public Boolean preview;
 
     private Style font = Style.EMPTY;
-    private float progress, width, height;
+    private float width;
     private long last = System.nanoTime();
     private int boundsX, boundsY, boundsW, boundsH;
 
@@ -51,11 +51,9 @@ public final class IslandRenderer {
 
         font = mc.getResourceManager().getResource(TTF).isPresent() ? INTER : Style.EMPTY;
 
-        boolean big = preview != null ? preview : config.expanded;
         long now = System.nanoTime();
         float k = 1f - (float) Math.exp(-Math.min(0.1, (now - last) / 1e9) * config.speed);
         last = now;
-        progress += ((big ? 1f : 0f) - progress) * k;
 
         PlayerInfo info = mc.getConnection() == null ? null
                 : mc.getConnection().getPlayerInfo(mc.player.getUUID());
@@ -67,32 +65,14 @@ public final class IslandRenderer {
         }
         if (config.showFps) parts.add(new Part(text(String.valueOf(mc.getFps())), text(" FPS")));
 
-        List<Component> lines = new ArrayList<>();
-        var server = mc.getCurrentServer();
-        lines.add(text("Сервер: " + (server != null ? server.name
-                : mc.hasSingleplayerServer() ? "Одиночна гра" : "—")));
-        if (mc.gameMode != null) lines.add(text("Режим: " + mc.gameMode.getPlayerMode().getName()));
-        if (mc.getConnection() != null) {
-            lines.add(text("Гравців: " + mc.getConnection().getOnlinePlayers().size()));
-        }
-
-        int content = 9 + 4 + mc.font.width(name);
-        if (config.showLogo) content += 12 + 10;
+        int content = 13 + mc.font.width(name);
+        if (config.showLogo) content += 22;
         for (Part part : parts) content += 12 + mc.font.width(part.value) + mc.font.width(part.unit);
 
-        int compactW = content + 22 + config.extraWidth;
-        int bigW = compactW;
-        for (Component line : lines) bigW = Math.max(bigW, mc.font.width(line) + 22);
-
-        float targetW = big ? bigW : compactW;
-        float targetH = big ? config.height + lines.size() * 12 + 5 : config.height;
-        if (width == 0) {
-            width = targetW;
-            height = targetH;
-        }
+        float targetW = content + 22 + config.extraWidth;
+        if (width == 0) width = targetW;
         width += (targetW - width) * k;
-        height += (targetH - height) * k;
-        int w = Math.round(width), h = Math.round(height);
+        int w = Math.round(width), h = config.height;
 
         float s = config.scale;
         int screenW = mc.getWindow().getGuiScaledWidth();
@@ -103,39 +83,33 @@ public final class IslandRenderer {
         boundsY = Math.max(0, Math.min(screenH - boundsH, Math.round(config.y * screenH)));
 
         var a = config.compact;
-        var b = config.big;
         float gs = (float) mc.getWindow().getGuiScale();
         float p = gs * s;
         int pw = Math.round(w * p), ph = Math.round(h * p);
-        float radius = Math.min(config.height / 2f * p, ph / 2f);
+        float radius = ph / 2f;
         int line = Math.max(1, Math.round(p * 0.5f));
         float startX = (w - content) / 2f;
 
         g.pose().pushMatrix();
         g.pose().translate(boundsX, boundsY);
         g.pose().scale(1f / gs, 1f / gs);
-        shadow(g, pw, ph, radius, Math.round(2 * p), argb(mix(a.shadow, b.shadow), 0x000000));
-        shape(g, pw, ph, radius, line,
-                argb(mix(a.background, b.background), 0x2C3048),
-                argb(mix(a.border, b.border), 0x6B7090));
-        shape(g, pw, ph, radius, line, argb(mix(a.overlay, b.overlay), 0x8A8F99), 0);
+        shadow(g, pw, ph, radius, Math.round(2 * p), argb(a.shadow, 0x000000));
+        shape(g, pw, ph, radius, line, argb(a.background, 0x0B0B0D), argb(a.border, 0x3A3A41));
+        shape(g, pw, ph, radius, line, argb(a.overlay, 0x8A8F99), 0);
         if (config.showLogo) {
-            logo(g, startX * p, (config.height - 10) / 2f * p, p,
-                    argb(mix(a.icon, b.icon), 0x8B5CF6));
+            logo(g, startX * p, (h - 10) / 2f * p, p, argb(a.icon, 0x8B5CF6));
         }
         g.pose().popMatrix();
 
         g.pose().pushMatrix();
         g.pose().translate(boundsX, boundsY);
         g.pose().scale(s, s);
-        int white = argb(mix(a.text, b.text), 0xF4F5FA);
-        int grey = argb(mix(a.text, b.text), 0x9A9FB8);
-        int y = (config.height - 8) / 2;
+        int white = argb(a.text, 0xF4F5FA);
+        int grey = argb(a.text, 0x9A9CA3);
+        int y = (h - 8) / 2;
         int x = Math.round(startX) + (config.showLogo ? 22 : 0);
 
-        if (mix(a.icon, b.icon) > 0) {
-            PlayerFaceRenderer.draw(g, mc.player.getSkin(), x, (config.height - 9) / 2, 9);
-        }
+        if (a.icon > 0) PlayerFaceRenderer.draw(g, mc.player.getSkin(), x, (h - 9) / 2, 9);
         x += 13;
         g.drawString(mc.font, name, x, y, white, false);
         x += mc.font.width(name);
@@ -146,20 +120,7 @@ public final class IslandRenderer {
             g.drawString(mc.font, part.unit, x, y, grey, false);
             x += mc.font.width(part.unit);
         }
-
-        if (progress > 0.05f) {
-            int lineColor = argb(mix(a.text, b.text) * progress, 0xB9BDD0);
-            int ly = config.height + 1;
-            for (Component row : lines) {
-                if (ly + 10 <= h) g.drawString(mc.font, row, 11, ly, lineColor, false);
-                ly += 12;
-            }
-        }
         g.pose().popMatrix();
-    }
-
-    private float mix(int compact, int big) {
-        return compact + (big - compact) * progress;
     }
 
     private static int argb(float percent, int rgb) {
