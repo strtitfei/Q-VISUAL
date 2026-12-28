@@ -4,6 +4,7 @@ import dev.qvisual.config.HudConfig;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.visual.Visuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -93,8 +94,7 @@ public final class QMenuScreen extends Screen {
             s.add(slider("Розмір %", 50, 200, () -> Math.round(e.scale * 100), v -> e.scale = v / 100f));
             s.add(slider("Фон %", 0, 100, () -> e.background, v -> e.background = v));
             s.add(slider("Текст %", 0, 100, () -> e.text, v -> e.text = v));
-            s.add(button(() -> "Колір: " + COLOR_NAMES[colorIndex(e.color)],
-                    () -> e.color = COLORS[(colorIndex(e.color) + 1) % COLORS.length]));
+            s.add(color(() -> e.color, v -> e.color = v));
             s.add(flag("Ховати в чаті", () -> e.hideInChat, () -> e.hideInChat = !e.hideInChat));
             s.add(button(() -> "Скинути позицію", () -> {
                 e.x = widget.x;
@@ -103,6 +103,21 @@ public final class QMenuScreen extends Screen {
             entries.add(new Entry("HUD", widget.label, () -> e.enabled,
                     () -> e.enabled = !e.enabled, s));
         }
+
+        var v = Visuals.data();
+        entries.add(new Entry("Visuals", "Приціл", () -> v.crosshair, () -> v.crosshair = !v.crosshair,
+                List.of(
+                        slider("Довжина", 2, 40, () -> v.length, n -> v.length = n),
+                        slider("Товщина", 1, 10, () -> v.thickness, n -> v.thickness = n),
+                        slider("Відступ", 0, 20, () -> v.gap, n -> v.gap = n),
+                        slider("Прозорість %", 0, 100, () -> v.crossAlpha, n -> v.crossAlpha = n),
+                        color(() -> v.crossColor, n -> v.crossColor = n),
+                        flag("Крапка", () -> v.dot, () -> v.dot = !v.dot))));
+        entries.add(new Entry("Visuals", "Підсвітка блоків", () -> v.outline, () -> v.outline = !v.outline,
+                List.of(
+                        slider("Товщина", 1, 10, () -> v.blockWidth, n -> v.blockWidth = n),
+                        slider("Прозорість %", 0, 100, () -> v.blockAlpha, n -> v.blockAlpha = n),
+                        color(() -> v.blockColor, n -> v.blockColor = n))));
     }
 
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
@@ -115,6 +130,11 @@ public final class QMenuScreen extends Screen {
 
     private static Setting flag(String name, BooleanSupplier on, Runnable flip) {
         return button(() -> name + (on.getAsBoolean() ? ": так" : ": ні"), flip);
+    }
+
+    private static Setting color(IntSupplier get, IntConsumer set) {
+        return button(() -> "Колір: " + COLOR_NAMES[colorIndex(get.getAsInt())],
+                () -> set.accept(COLORS[(colorIndex(get.getAsInt()) + 1) % COLORS.length]));
     }
 
     private static int colorIndex(int color) {
@@ -256,6 +276,7 @@ public final class QMenuScreen extends Screen {
     private void save() {
         island.config.save();
         hud.config.save();
+        Visuals.save();
     }
 
     @Override
