@@ -1,0 +1,97 @@
+package dev.qvisual.module.visual;
+
+import com.google.gson.Gson;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.ShapeRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public final class Visuals {
+    public static final class Data {
+        public boolean crosshair = false, dot = true, outline = false;
+        public int length = 10, thickness = 2, gap = 6, crossColor = 0xF4F5FA, crossAlpha = 100;
+        public int blockColor = 0xB8BCC4, blockAlpha = 100, blockWidth = 4;
+    }
+
+    private static Data data;
+
+    private Visuals() {}
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("qvisual-visual.json");
+    }
+
+    public static Data data() {
+        if (data == null) {
+            try {
+                if (Files.exists(file())) data = new Gson().fromJson(Files.readString(file()), Data.class);
+            } catch (Exception e) {
+                LoggerFactory.getLogger("Q VISUAL").warn("Broken visual config", e);
+            }
+            if (data == null) data = new Data();
+        }
+        return data;
+    }
+
+    public static void save() {
+        try {
+            Files.writeString(file(), new Gson().toJson(data()));
+        } catch (Exception e) {
+            LoggerFactory.getLogger("Q VISUAL").error("Cannot save visual config", e);
+        }
+    }
+
+    public static void register() {
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
+            if (data().crosshair) {
+                crosshair(g);
+            } else {
+                vanilla.render(g, delta);
+            }
+        });
+
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> {
+            Data d = data();
+            if (!d.outline) return true;
+            var camera = context.worldState().cameraRenderState.pos;
+            var pos = state.pos();
+            ShapeRenderer.renderShape(context.matrices(),
+                    context.consumers().getBuffer(RenderTypes.lines()), state.shape(),
+                    pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z,
+                    argb(d.blockAlpha, d.blockColor), d.blockWidth);
+            return false;
+        });
+    }
+
+    private static int argb(int percent, int rgb) {
+        return (Math.round(Math.max(0, Math.min(100, percent)) * 2.55f) << 24) | (rgb & 0xFFFFFF);
+    }
+
+    private static void crosshair(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
+        Data d = data();
+        float gs = (float) mc.getWindow().getGuiScale();
+        int cx = Math.round(mc.getWindow().getGuiScaledWidth() * gs / 2f);
+        int cy = Math.round(mc.getWindow().getGuiScaledHeight() * gs / 2f);
+        int color = argb(d.crossAlpha, d.crossColor);
+        int t = d.thickness, half = t / 2, gap = d.gap, len = d.length;
+
+        g.pose().pushMatrix();
+        g.pose().scale(1f / gs, 1f / gs);
+        g.fill(cx - gap - len, cy - half, cx - gap, cy - half + t, color);
+        g.fill(cx + gap, cy - half, cx + gap + len, cy - half + t, color);
+        g.fill(cx - half, cy - gap - len, cx - half + t, cy - gap, color);
+        g.fill(cx - half, cy + gap, cx - half + t, cy + gap + len, color);
+        if (d.dot) g.fill(cx - half, cy - half, cx - half + t, cy - half + t, color);
+        g.pose().popMatrix();
+    }
+}
