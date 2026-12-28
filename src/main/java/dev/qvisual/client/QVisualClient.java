@@ -10,6 +10,7 @@ import dev.qvisual.gui.QMenuScreen;
 import dev.qvisual.hud.HudEditorScreen;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.visual.Visuals;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -26,6 +27,7 @@ public final class QVisualClient implements ClientModInitializer {
         IslandRenderer island = new IslandRenderer(IslandConfig.load());
         HudRenderer hud = new HudRenderer(HudConfig.load());
         Notifications.register(island, hud);
+        Visuals.register();
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, delta) -> hud.render(graphics));
