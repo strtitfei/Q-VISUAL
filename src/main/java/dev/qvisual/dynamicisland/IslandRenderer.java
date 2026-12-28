@@ -20,9 +20,10 @@ public final class IslandRenderer {
 
     public final IslandConfig config;
     public Boolean preview;
+    Notifications notifications;
 
     private Style font = Style.EMPTY;
-    private float width;
+    private float width, open;
     private long last = System.nanoTime();
     private int boundsX, boundsY, boundsW, boundsH;
 
@@ -69,10 +70,17 @@ public final class IslandRenderer {
         if (config.showLogo) content += 22;
         for (Part part : parts) content += 12 + mc.font.width(part.value) + mc.font.width(part.unit);
 
+        Notifications.Notice notice = notifications == null ? null : notifications.current();
+        Component message = notice == null ? null : text(notice.text());
+        int iconW = notice == null || notice.icon.isEmpty() ? 0 : 16;
+
         float targetW = content + 22 + config.extraWidth;
+        if (notice != null) targetW = Math.max(targetW, mc.font.width(message) + iconW + 30);
         if (width == 0) width = targetW;
         width += (targetW - width) * k;
-        int w = Math.round(width), h = config.height;
+        open += ((notice != null ? 1f : 0f) - open) * k;
+        int w = Math.round(width), header = config.height;
+        int h = header + Math.round(18 * open);
 
         float s = config.scale;
         int screenW = mc.getWindow().getGuiScaledWidth();
@@ -86,7 +94,7 @@ public final class IslandRenderer {
         float gs = (float) mc.getWindow().getGuiScale();
         float p = gs * s;
         int pw = Math.round(w * p), ph = Math.round(h * p);
-        float radius = ph / 2f;
+        float radius = Math.min(header / 2f * p, ph / 2f);
         int line = Math.max(1, Math.round(p * 0.5f));
         float startX = (w - content) / 2f;
 
@@ -97,7 +105,7 @@ public final class IslandRenderer {
         shape(g, pw, ph, radius, line, argb(a.background, 0x0B0B0D), argb(a.border, 0x3A3A41));
         shape(g, pw, ph, radius, line, argb(a.overlay, 0x8A8F99), 0);
         if (config.showLogo) {
-            logo(g, startX * p, (h - 10) / 2f * p, p, argb(a.icon, 0x8B5CF6));
+            logo(g, startX * p, (header - 10) / 2f * p, p, argb(a.icon, 0x8B5CF6));
         }
         g.pose().popMatrix();
 
@@ -106,10 +114,10 @@ public final class IslandRenderer {
         g.pose().scale(s, s);
         int white = argb(a.text, 0xF4F5FA);
         int grey = argb(a.text, 0x9A9CA3);
-        int y = (h - 8) / 2;
+        int y = (header - 8) / 2;
         int x = Math.round(startX) + (config.showLogo ? 22 : 0);
 
-        if (a.icon > 0) PlayerFaceRenderer.draw(g, mc.player.getSkin(), x, (h - 9) / 2, 9);
+        if (a.icon > 0) PlayerFaceRenderer.draw(g, mc.player.getSkin(), x, (header - 9) / 2, 9);
         x += 13;
         g.drawString(mc.font, name, x, y, white, false);
         x += mc.font.width(name);
@@ -119,6 +127,19 @@ public final class IslandRenderer {
             x += mc.font.width(part.value);
             g.drawString(mc.font, part.unit, x, y, grey, false);
             x += mc.font.width(part.unit);
+        }
+
+        if (notice != null && open > 0.6f) {
+            float fade = notifications.alpha();
+            int nx = (w - mc.font.width(message) - iconW) / 2;
+            if (iconW > 0 && fade > 0.5f) {
+                g.pose().pushMatrix();
+                g.pose().translate(nx, header);
+                g.pose().scale(0.75f, 0.75f);
+                g.renderItem(notice.icon, 0, 0);
+                g.pose().popMatrix();
+            }
+            g.drawString(mc.font, message, nx + iconW, header + 2, argb(a.text * fade, 0xD0D2D8), false);
         }
         g.pose().popMatrix();
     }
