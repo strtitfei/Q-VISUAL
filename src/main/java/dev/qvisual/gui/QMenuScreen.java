@@ -1,6 +1,7 @@
 package dev.qvisual.gui;
 
 import dev.qvisual.config.HudConfig;
+import dev.qvisual.config.Profiles;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
@@ -103,6 +104,18 @@ public final class QMenuScreen extends Screen {
             entries.add(new Entry("HUD", widget.label, () -> e.enabled,
                     () -> e.enabled = !e.enabled, s));
         }
+
+        entries.add(new Entry("Settings", "Конфіги (автозбереження)",
+                Profiles::autosaveEnabled, Profiles::toggleAutosave,
+                List.of(
+                        button(() -> "Профіль: " + Profiles.active() + "  (далі)", Profiles::next),
+                        button(() -> "Створити новий", Profiles::create),
+                        button(() -> "Зберегти", Profiles::save),
+                        button(() -> "Завантажити", Profiles::reload),
+                        button(() -> "Експорт JSON у буфер", Profiles::exportClipboard),
+                        button(() -> "Імпорт JSON з буфера", Profiles::importClipboard),
+                        button(Profiles::resetLabel, Profiles::reset),
+                        button(() -> "Стан: " + Profiles.status(), null))));
 
         var v = Visuals.data();
         entries.add(new Entry("Visuals", "Приціл", () -> v.crosshair, () -> v.crosshair = !v.crosshair,
@@ -277,6 +290,7 @@ public final class QMenuScreen extends Screen {
         island.config.save();
         hud.config.save();
         Visuals.save();
+        Profiles.autosave();
     }
 
     @Override
