@@ -107,7 +107,7 @@ public final class HudRenderer {
         g.pose().translate(x, y);
         g.pose().scale(1f / gs, 1f / gs);
         IslandRenderer.shape(g, Math.round(w * p), Math.round(h * p), 8 * p, 0,
-                (Math.round(e.background * 2.55f) << 24) | 0x2C3048, 0);
+                (Math.round(e.background * 2.55f) << 24) | 0x0B0B0D, 0);
         g.pose().popMatrix();
 
         g.pose().pushMatrix();
@@ -132,7 +132,7 @@ public final class HudRenderer {
             h += row.icon.isEmpty() ? 12 : 17;
         }
         begin(g, mc, widget, e, w + 16, h);
-        g.drawString(mc.font, text(widget.label), 8, 6, color(e, 0x9A9FB8), false);
+        g.drawString(mc.font, text(widget.label), 8, 6, color(e, 0x9A9CA3), false);
         int y = 17;
         for (int i = 0; i < rows.size(); i++) {
             ItemStack icon = rows.get(i).icon;
@@ -159,10 +159,10 @@ public final class HudRenderer {
             PlayerFaceRenderer.draw(g, player.getSkin(), 7, 6, 28);
         }
         g.drawString(mc.font, name, textX, 7, color(e, e.color), false);
-        g.drawString(mc.font, hp, textX, 19, color(e, 0x9A9FB8), false);
+        g.drawString(mc.font, hp, textX, 19, color(e, 0x9A9CA3), false);
         float part = Math.max(0, Math.min(1, shown.getHealth() / shown.getMaxHealth()));
-        g.fill(textX, 31, w - 8, 34, color(e, 0x454A68));
-        g.fill(textX, 31, textX + Math.round((w - 8 - textX) * part), 34, color(e, 0x8B5CF6));
+        g.fill(textX, 31, w - 8, 34, color(e, 0x2A2A2E));
+        g.fill(textX, 31, textX + Math.round((w - 8 - textX) * part), 34, color(e, 0xB8BCC4));
         g.pose().popMatrix();
     }
 
