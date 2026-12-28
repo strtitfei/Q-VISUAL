@@ -12,24 +12,23 @@ import java.util.function.IntConsumer;
 
 public final class IslandScreen extends Screen {
     private final IslandRenderer island;
-    private boolean editBig, dragging;
+    private boolean dragging;
     private double grabX, grabY;
 
     public IslandScreen(IslandRenderer island) {
         super(Component.literal("Dynamic Island"));
         this.island = island;
-        this.editBig = island.config.expanded;
     }
 
     @Override
     protected void init() {
         IslandConfig c = island.config;
-        island.preview = editBig;
-        IslandConfig.Opacity o = editBig ? c.big : c.compact;
+        IslandConfig.Opacity o = c.compact;
+        island.preview = false;
 
         int colW = Math.min(150, (width - 12) / 2);
         int left = width / 2 - colW - 2, right = width / 2 + 2;
-        int top = height - 150;
+        int top = height - 132;
 
         slider(left, top, colW, "Фон %", 0, 100, o.background, v -> o.background = v);
         slider(left, top + 18, colW, "Рамка %", 0, 100, o.border, v -> o.border = v);
@@ -43,15 +42,10 @@ public final class IslandScreen extends Screen {
         slider(right, top + 36, colW, "Висота", 14, 32, c.height, v -> c.height = v);
         slider(right, top + 54, colW, "Анімація", 4, 30, c.speed, v -> c.speed = v);
 
-        button(right, top + 72, colW, editBig ? "Режим: Expanded" : "Режим: Compact", () -> editBig = !editBig);
-        button(right, top + 90, colW, mark("Увімкнено", c.enabled), () -> c.enabled = !c.enabled);
-        button(left, top + 108, colW, mark("Логотип", c.showLogo), () -> c.showLogo = !c.showLogo);
-        button(right, top + 108, colW, mark("FPS", c.showFps), () -> c.showFps = !c.showFps);
-        button(left, top + 126, colW, mark("Ping", c.showPing), () -> c.showPing = !c.showPing);
-        button(right, top + 126, colW, "Скинути позицію", () -> {
-            c.x = 0.5f;
-            c.y = 0.02f;
-        });
+        button(right, top + 72, colW, mark("Увімкнено", c.enabled), () -> c.enabled = !c.enabled);
+        button(right, top + 90, colW, mark("Логотип", c.showLogo), () -> c.showLogo = !c.showLogo);
+        button(left, top + 108, colW, mark("FPS", c.showFps), () -> c.showFps = !c.showFps);
+        button(right, top + 108, colW, mark("Ping", c.showPing), () -> c.showPing = !c.showPing);
     }
 
     private static String mark(String name, boolean on) {
@@ -112,7 +106,7 @@ public final class IslandScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        // Без затемнення, щоб прозорість було видно наживо.
+        // Без затемнення.
     }
 
     @Override
