@@ -24,7 +24,6 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public final class QMenuScreen extends Screen {
-    // Прозорість: перші дві цифри після 0x (00 = невидимо, FF = суцільно).
     private static final int PANEL = 0x990B0B0D;
     private static final int CARD = 0x8018181B;
     private static final int ACTIVE = 0xB026262B;
@@ -37,14 +36,12 @@ public final class QMenuScreen extends Screen {
     private static final Style INTER = Style.EMPTY.withFont(
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
 
-    /** Повзунок, якщо set != null, інакше кнопка з дією click. */
     private record Setting(Supplier<String> label, int min, int max,
                            IntSupplier get, IntConsumer set, Runnable click) {}
 
     private record Entry(String category, String name, BooleanSupplier on, Runnable toggle,
                          List<Setting> settings) {}
 
-    /** Рядок списку: модуль (setting == null) або його налаштування. */
     private record Line(Entry entry, Setting setting, int y, int h) {}
 
     private final List<Entry> entries = new ArrayList<>();
@@ -81,6 +78,8 @@ public final class QMenuScreen extends Screen {
         list.add(flag("Логотип", () -> c.showLogo, () -> c.showLogo = !c.showLogo));
         list.add(flag("FPS", () -> c.showFps, () -> c.showFps = !c.showFps));
         list.add(flag("Ping", () -> c.showPing, () -> c.showPing = !c.showPing));
+        list.add(flag("Сповіщення", () -> c.showNotices, () -> c.showNotices = !c.showNotices));
+        list.add(slider("Тривалість, с", 1, 10, () -> c.noticeSeconds, v -> c.noticeSeconds = v));
         list.add(button(() -> "Скинути позицію", () -> {
             c.x = 0.5f;
             c.y = 0.02f;
@@ -163,6 +162,8 @@ public final class QMenuScreen extends Screen {
     private int bottom() { return py + ph - 8; }
     private int listX() { return px + SIDE; }
     private int listW() { return pw - SIDE - 8; }
+    private int barX() { return listX() + 118; }
+    private int barW() { return Math.max(40, listW() - 132); }
 
     private List<Line> lines() {
         List<Line> lines = new ArrayList<>();
@@ -187,9 +188,6 @@ public final class QMenuScreen extends Screen {
         for (Line line : lines()) total += line.h + (line.setting == null ? 3 : 2);
         scroll = Math.max(0, Math.min(scroll, total - (bottom() - top())));
     }
-
-    private int barX() { return listX() + 118; }
-    private int barW() { return Math.max(40, listW() - 132); }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
