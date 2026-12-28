@@ -4,13 +4,19 @@ import dev.qvisual.config.IslandConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class IslandRenderer {
+    private static final Style FONT = Style.EMPTY.withFont(
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
+
     public final IslandConfig config;
-    /** null = звичайний режим; інакше режим попереднього перегляду. */
     public Boolean preview;
 
     private float progress, width, height;
@@ -29,6 +35,10 @@ public final class IslandRenderer {
     public int boundsY() { return boundsY; }
     public int boundsW() { return boundsW; }
 
+    private static Component text(String value) {
+        return Component.literal(value).withStyle(FONT);
+    }
+
     public void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         boundsW = boundsH = 0;
@@ -44,24 +54,27 @@ public final class IslandRenderer {
                 : mc.getConnection().getPlayerInfo(mc.player.getUUID());
         String ping = info == null ? "—" : info.getLatency() + " ms";
 
-        StringBuilder header = new StringBuilder();
-        if (config.showFps) header.append(mc.getFps()).append(" FPS");
-        if (config.showPing) header.append(header.isEmpty() ? "" : "  ·  ").append(ping);
+        StringBuilder sb = new StringBuilder();
+        if (config.showFps) sb.append(mc.getFps()).append(" FPS");
+        if (config.showPing) sb.append(sb.isEmpty() ? "" : "   ·   ").append(ping);
+        Component header = text(sb.toString());
 
-        List<String> lines = new ArrayList<>();
+        List<Component> lines = new ArrayList<>();
         var server = mc.getCurrentServer();
-        lines.add("Сервер: " + (server != null ? server.name
-                : mc.hasSingleplayerServer() ? "Одиночна гра" : "—"));
-        if (mc.gameMode != null) lines.add("Режим: " + mc.gameMode.getPlayerMode().getName());
-        if (mc.getConnection() != null) lines.add("Гравців: " + mc.getConnection().getOnlinePlayers().size());
+        lines.add(text("Сервер: " + (server != null ? server.name
+                : mc.hasSingleplayerServer() ? "Одиночна гра" : "—")));
+        if (mc.gameMode != null) lines.add(text("Режим: " + mc.gameMode.getPlayerMode().getName()));
+        if (mc.getConnection() != null) {
+            lines.add(text("Гравців: " + mc.getConnection().getOnlinePlayers().size()));
+        }
 
-        int logoW = config.showLogo ? mc.font.width("Q") + (header.isEmpty() ? 0 : 6) : 0;
-        int compactW = 16 + logoW + mc.font.width(header.toString()) + config.extraWidth;
+        int logoW = config.showLogo ? (sb.isEmpty() ? 10 : 18) : 0;
+        int compactW = 20 + logoW + mc.font.width(header) + config.extraWidth;
         int bigW = compactW;
-        for (String line : lines) bigW = Math.max(bigW, mc.font.width(line) + 16);
+        for (Component line : lines) bigW = Math.max(bigW, mc.font.width(line) + 20);
 
         float targetW = big ? bigW : compactW;
-        float targetH = big ? config.height + lines.size() * 11 + 4 : config.height;
+        float targetH = big ? config.height + lines.size() * 12 + 5 : config.height;
         if (width == 0) {
             width = targetW;
             height = targetH;
@@ -71,38 +84,59 @@ public final class IslandRenderer {
         int w = Math.round(width), h = Math.round(height);
 
         float s = config.scale;
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
         boundsW = Math.round(w * s);
         boundsH = Math.round(h * s);
-        boundsX = Math.max(0, Math.min(mc.getWindow().getGuiScaledWidth() - boundsW,
-                Math.round(config.x * mc.getWindow().getGuiScaledWidth() - boundsW / 2f)));
-        boundsY = Math.max(0, Math.min(mc.getWindow().getGuiScaledHeight() - boundsH,
-                Math.round(config.y * mc.getWindow().getGuiScaledHeight())));
+        boundsX = Math.max(0, Math.min(screenW - boundsW, Math.round(config.x * screenW - boundsW / 2f)));
+        boundsY = Math.max(0, Math.min(screenH - boundsH, Math.round(config.y * screenH)));
 
         var a = config.compact;
         var b = config.big;
+
+        // Фігури малюються у фізичних пікселях екрана, тому краї гладкі.
+        float gs = (float) mc.getWindow().getGuiScale();
+        float p = gs * s;
+        int pw = Math.round(w * p), ph = Math.round(h * p);
+        float radius = Math.min(Math.min(config.height, 24) / 2f * p, ph / 2f);
+
+        g.pose().pushMatrix();
+        g.pose().translate(boundsX, boundsY);
+        g.pose().scale(1f / gs, 1f / gs);
+        shadow(g, pw, ph, radius, Math.round(2 * p), argb(mix(a.shadow, b.shadow), 0x000000));
+        shape(g, 0, 0, pw, ph, radius, Math.max(1, Math.round(p * 0.6f)),
+                argb(mix(a.background, b.background), 0x0E0E10),
+                argb(mix(a.border, b.border), 0x8F949E));
+        int overlay = argb(mix(a.overlay, b.overlay), 0x8A8F99);
+        shape(g, 0, 0, pw, ph, radius, Math.max(1, Math.round(p * 0.6f)), overlay, 0);
+
+        int textW = mc.font.width(header);
+        float startX = (w - logoW - textW) / 2f;
+        if (config.showLogo) {
+            // Значок Q: кільце з хвостиком.
+            int d = Math.round(10 * p);
+            int ox = Math.round(startX * p), oy = Math.round((config.height - 10) / 2f * p);
+            int color = argb(mix(a.icon, b.icon), 0xE4E6EA);
+            int t = Math.max(2, Math.round(1.6f * p));
+            shape(g, ox, oy, d, d, d / 2f, t, 0, color);
+            for (int i = 0; i < d * 2 / 5; i++) {
+                int tx = ox + d / 2 + i, ty = oy + d / 2 + i;
+                shape(g, tx, ty, t, t, t / 2f, t, 0, color);
+            }
+        }
+        g.pose().popMatrix();
+
         g.pose().pushMatrix();
         g.pose().translate(boundsX, boundsY);
         g.pose().scale(s, s);
-
-        panel(g, w, h,
-                argb(mix(a.background, b.background), 0x141416),
-                argb(mix(a.border, b.border), 0xB8BCC4),
-                argb(mix(a.shadow, b.shadow), 0x000000),
-                argb(mix(a.overlay, b.overlay), 0x8A8F99));
-
-        int textY = (config.height - 8) / 2;
-        int textX = (w - logoW - mc.font.width(header.toString())) / 2;
-        int iconColor = argb(mix(a.icon, b.icon), 0xE4E6EA);
         int textColor = argb(mix(a.text, b.text), 0xF2F2F2);
-        if (config.showLogo) g.drawString(mc.font, "Q", textX, textY, iconColor, false);
-        g.drawString(mc.font, header.toString(), textX + logoW, textY, textColor, false);
-
+        g.drawString(mc.font, header, Math.round(startX + logoW), (config.height - 8) / 2, textColor, false);
         if (progress > 0.05f) {
-            int lineColor = argb(mix(a.text, b.text) * progress, 0xC4C7CD);
-            int y = config.height;
-            for (String line : lines) {
-                if (y + 9 <= h) g.drawString(mc.font, line, 8, y, lineColor, false);
-                y += 11;
+            int lineColor = argb(mix(a.text, b.text) * progress, 0xB9BDC5);
+            int y = config.height + 1;
+            for (Component line : lines) {
+                if (y + 10 <= h) g.drawString(mc.font, line, 10, y, lineColor, false);
+                y += 12;
             }
         }
         g.pose().popMatrix();
@@ -117,39 +151,58 @@ public final class IslandRenderer {
         return (alpha << 24) | rgb;
     }
 
-    private static int inset(int y, int h, int r) {
-        double dy = y < r ? r - y - 0.5 : y >= h - r ? y - (h - r) + 0.5 : 0;
-        return dy <= 0 ? 0 : (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+    private static float inset(float y, float h, float r) {
+        float dy = y < r ? r - y : y > h - r ? y - (h - r) : 0;
+        return dy <= 0 ? 0 : r - (float) Math.sqrt(Math.max(0, r * r - dy * dy));
     }
 
-    private static void span(GuiGraphics g, int l, int r, int y, int color) {
-        if (r > l && (color >>> 24) != 0) g.fill(l, y, r, y + 1, color);
+    private static void pixel(GuiGraphics g, int x, int y, int color, float coverage) {
+        int alpha = Math.round((color >>> 24) * Math.min(1f, coverage));
+        if (alpha > 0) g.fill(x, y, x + 1, y + 1, (alpha << 24) | (color & 0xFFFFFF));
     }
 
-    /** Шари малюються рядками: тінь не заходить під панель, рамка не накладається на фон. */
-    private static void panel(GuiGraphics g, int w, int h, int bg, int border, int shadow, int overlay) {
-        int r = Math.min(8, h / 2);
-        for (int y = 3; y < h + 3; y++) {
-            int sl = inset(y - 3, h, r), sr = w - sl;
-            if (y >= h) {
-                span(g, sl, sr, y, shadow);
-            } else {
-                int pl = inset(y, h, r), pr = w - pl;
-                span(g, sl, Math.min(sr, pl), y, shadow);
-                span(g, Math.max(sl, pr), sr, y, shadow);
-            }
+    /** Горизонтальний відрізок зі згладженими кінцями. */
+    private static void span(GuiGraphics g, float l, float r, int y, int color) {
+        if (r <= l || (color >>> 24) == 0) return;
+        int il = (int) Math.ceil(l), ir = (int) Math.floor(r);
+        if (ir < il) {
+            pixel(g, ir, y, color, r - l);
+            return;
         }
-        for (int y = 0; y < h; y++) {
-            int l = inset(y, h, r), right = w - l;
-            if (y == 0 || y == h - 1) {
-                span(g, l, right, y, border);
+        if (il > l) pixel(g, il - 1, y, color, il - l);
+        if (ir > il) g.fill(il, y, ir, y + 1, color);
+        if (r > ir) pixel(g, ir, y, color, r - ir);
+    }
+
+    private static void shape(GuiGraphics g, int x, int y, int w, int h, float r, int t,
+                              int inner, int border) {
+        for (int row = 0; row < h; row++) {
+            float py = row + 0.5f;
+            float in = inset(py, h, r);
+            float l = x + in, right = x + w - in;
+            if (row < t || row >= h - t) {
+                span(g, l, right, y + row, border);
                 continue;
             }
-            int edge = Math.max(1, Math.max(inset(y - 1, h, r), inset(y + 1, h, r)) - l);
-            span(g, l, l + edge, y, border);
-            span(g, right - edge, right, y, border);
-            span(g, l + edge, right - edge, y, bg);
-            span(g, l + edge, right - edge, y, overlay);
+            float innerIn = t + inset(py - t, h - 2f * t, Math.max(0, r - t));
+            float il = x + innerIn, ir = x + w - innerIn;
+            span(g, l, il, y + row, border);
+            span(g, ir, right, y + row, border);
+            span(g, il, ir, y + row, inner);
+        }
+    }
+
+    /** Тінь лише поза панеллю, щоб не затемнювати прозорий фон. */
+    private static void shadow(GuiGraphics g, int w, int h, float r, int off, int color) {
+        for (int row = off; row < h + off; row++) {
+            float s = inset(row - off + 0.5f, h, r);
+            if (row >= h) {
+                span(g, s, w - s, row, color);
+            } else {
+                float p = inset(row + 0.5f, h, r);
+                span(g, s, Math.min(w - s, p), row, color);
+                span(g, Math.max(s, w - p), w - s, row, color);
+            }
         }
     }
 }
