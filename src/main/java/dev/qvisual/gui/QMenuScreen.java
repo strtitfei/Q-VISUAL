@@ -131,6 +131,15 @@ public final class QMenuScreen extends Screen {
                         slider("Товщина", 1, 10, () -> v.blockWidth, n -> v.blockWidth = n),
                         slider("Прозорість %", 0, 100, () -> v.blockAlpha, n -> v.blockAlpha = n),
                         color(() -> v.blockColor, n -> v.blockColor = n))));
+        entries.add(new Entry("Visuals", "Time Changer", () -> v.time, () -> v.time = !v.time,
+                List.of(slider("Година", 0, 23, () -> v.hour, n -> v.hour = n))));
+        entries.add(new Entry("Visuals", "Trails", () -> v.trails, () -> v.trails = !v.trails,
+                List.of(
+                        slider("Кількість", 1, 6, () -> v.trailCount, n -> v.trailCount = n),
+                        button(() -> "Вид: " + Visuals.TRAIL_NAMES[
+                                        Math.floorMod(v.trailType, Visuals.TRAIL_NAMES.length)],
+                                () -> v.trailType = Math.floorMod(v.trailType + 1,
+                                        Visuals.TRAIL_NAMES.length)))));
     }
 
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
