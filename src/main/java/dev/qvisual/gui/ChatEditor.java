@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 
-/** Перетягування у чаті та маленьке вікно налаштувань по ПКМ. */
 public final class ChatEditor {
     private static final int W = 130, H = 72;
     private static final String[] NAMES = {"Розмір", "Фон", "Текст"};
@@ -17,7 +16,7 @@ public final class ChatEditor {
     private final IslandRenderer island;
     private final HudRenderer hud;
 
-    // selected: -2 нічого, -1 острів, інакше номер Widget
+    // -2 нічого, -1 острів, інакше номер Widget
     private int dragging = -2, popup = -2, slider = -1, popupX, popupY;
     private double grabX, grabY, startX, startY;
 
@@ -36,7 +35,7 @@ public final class ChatEditor {
             ScreenMouseEvents.allowMouseClick(screen).register(
                     (s, click) -> !editor.click(click.x(), click.y(), click.button()));
             ScreenMouseEvents.allowMouseRelease(screen).register((s, click) -> {
-                editor.release(click.x(), click.y());
+                editor.release();
                 return true;
             });
             ScreenEvents.remove(screen).register(s -> {
@@ -60,8 +59,8 @@ public final class ChatEditor {
     private int[] box(int id) {
         if (id >= 0) return hud.bounds(Widget.values()[id]);
         var c = island.config;
-        int h = Math.round((c.height + (c.expanded ? 41 : 0)) * c.scale);
-        return new int[]{island.boundsX(), island.boundsY(), island.boundsW(), h};
+        return new int[]{island.boundsX(), island.boundsY(), island.boundsW(),
+                Math.round(c.height * c.scale)};
     }
 
     private boolean click(double mx, double my, int button) {
@@ -106,17 +105,13 @@ public final class ChatEditor {
         popupY = Math.max(0, Math.min(sh - H, popupY));
     }
 
-    private void release(double mx, double my) {
-        boolean clicked = Math.abs(mx - startX) < 3 && Math.abs(my - startY) < 3;
-        if (dragging == -1 && clicked) island.config.expanded = !island.config.expanded;
-        if (dragging != -2 || slider >= 0) save();
+    private void release() {
+        if (dragging != -2 || slider >= 0) {
+            island.config.save();
+            hud.config.save();
+        }
         dragging = -2;
         slider = -1;
-    }
-
-    private void save() {
-        island.config.save();
-        hud.config.save();
     }
 
     private void drag(double mx, double my) {
@@ -152,8 +147,8 @@ public final class ChatEditor {
         if (popup == -1) {
             var c = island.config;
             if (slider == 0) c.scale = v / 100f;
-            else if (slider == 1) c.compact.background = c.big.background = v;
-            else c.compact.text = c.big.text = v;
+            else if (slider == 1) c.compact.background = v;
+            else c.compact.text = v;
         } else {
             var e = hud.element(Widget.values()[popup]);
             if (slider == 0) e.scale = v / 100f;
@@ -168,7 +163,7 @@ public final class ChatEditor {
         if (popup == -2) return;
 
         var font = Minecraft.getInstance().font;
-        QMenuScreen.round(g, popupX, popupY, W, H, 8, 0xF00C0C0E);
+        QMenuScreen.round(g, popupX, popupY, W, H, 8, 0xF00B0B0D);
         String title = popup == -1 ? "Dynamic Island" : Widget.values()[popup].label;
         g.drawString(font, QMenuScreen.text(title), popupX + 8, popupY + 5, 0xFFF4F5FA, false);
         for (int row = 0; row < 3; row++) {
