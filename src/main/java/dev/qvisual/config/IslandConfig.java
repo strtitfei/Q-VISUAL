@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption;
 
 public final class IslandConfig {
     public static final class Opacity {
-        public int background = 60, border = 50, shadow = 30, icon = 100, text = 100, overlay = 0;
+        public int background = 90, border = 0, shadow = 20, icon = 100, text = 100, overlay = 0;
 
         void sanitize() {
             background = pct(background);
@@ -28,9 +28,11 @@ public final class IslandConfig {
     }
 
     public boolean enabled = true, expanded = false;
+    public boolean showNotices = true;
+    public int noticeSeconds = 3;
     public boolean showLogo = true, showFps = true, showPing = true;
     public float x = 0.5f, y = 0.02f, scale = 1f;
-    public int extraWidth = 0, height = 18, speed = 12;
+    public int extraWidth = 0, height = 20, speed = 12;
     public Opacity compact = new Opacity();
     public Opacity big = new Opacity();
 
@@ -80,6 +82,7 @@ public final class IslandConfig {
         extraWidth = Math.max(0, Math.min(80, extraWidth));
         height = Math.max(14, Math.min(32, height));
         speed = Math.max(4, Math.min(30, speed));
+        noticeSeconds = Math.max(1, Math.min(10, noticeSeconds));
     }
 
     private static float range(float v, float min, float max, float fallback) {
