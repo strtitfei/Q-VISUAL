@@ -2,8 +2,6 @@ package dev.qvisual.gui;
 
 import dev.qvisual.config.HudConfig;
 import dev.qvisual.dynamicisland.IslandRenderer;
-import dev.qvisual.dynamicisland.IslandScreen;
-import dev.qvisual.hud.HudEditorScreen;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
 import net.minecraft.client.Minecraft;
@@ -21,6 +19,9 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 public final class QMenuScreen extends Screen {
     // Прозорість: перші дві цифри після 0x (00 = невидимо, FF = суцільно).
@@ -28,32 +29,100 @@ public final class QMenuScreen extends Screen {
     private static final int CARD = 0x8018181B;
     private static final int ACTIVE = 0xB026262B;
 
-    private static final int SIDE = 104, ROW = 28, TAB = 26;
+    private static final int SIDE = 104, ROW = 28, SUB = 22, TAB = 26;
     private static final String[] CATEGORIES = {"Combat", "Visuals", "HUD", "Utility", "Player", "Settings"};
+    private static final int[] COLORS = {0xF4F5FA, 0xB8BCC4, 0x8B5CF6, 0x60A5FA, 0x4ADE80, 0xF87171};
+    private static final String[] COLOR_NAMES = {"білий", "сріблястий", "фіолетовий", "синій",
+            "зелений", "червоний"};
     private static final Style INTER = Style.EMPTY.withFont(
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
 
-    private record Entry(String category, String name, BooleanSupplier on, Runnable toggle, Runnable open) {}
+    /** Повзунок, якщо set != null, інакше кнопка з дією click. */
+    private record Setting(Supplier<String> label, int min, int max,
+                           IntSupplier get, IntConsumer set, Runnable click) {}
+
+    private record Entry(String category, String name, BooleanSupplier on, Runnable toggle,
+                         List<Setting> settings) {}
+
+    /** Рядок списку: модуль (setting == null) або його налаштування. */
+    private record Line(Entry entry, Setting setting, int y, int h) {}
 
     private final List<Entry> entries = new ArrayList<>();
+    private final IslandRenderer island;
+    private final HudRenderer hud;
     private String category = "HUD", query = "";
+    private Entry expanded;
     private int scroll, px, py, pw, ph;
+
+    private Line pressed;
+    private int pressedButton;
+    private double pressX, pressY;
+    private boolean scrolling;
+    private Setting sliding;
 
     public QMenuScreen(IslandRenderer island, HudRenderer hud) {
         super(Component.literal("Q VISUAL"));
-        var config = island.config;
-        Minecraft mc = Minecraft.getInstance();
-        entries.add(new Entry("HUD", "Dynamic Island", () -> config.enabled, () -> {
-            config.enabled = !config.enabled;
-            config.save();
-        }, () -> mc.setScreen(new IslandScreen(island))));
+        this.island = island;
+        this.hud = hud;
+
+        var c = island.config;
+        var o = c.compact;
+        List<Setting> list = new ArrayList<>();
+        list.add(slider("Фон %", 0, 100, () -> o.background, v -> o.background = v));
+        list.add(slider("Рамка %", 0, 100, () -> o.border, v -> o.border = v));
+        list.add(slider("Тінь %", 0, 100, () -> o.shadow, v -> o.shadow = v));
+        list.add(slider("Іконка %", 0, 100, () -> o.icon, v -> o.icon = v));
+        list.add(slider("Текст %", 0, 100, () -> o.text, v -> o.text = v));
+        list.add(slider("Накладення %", 0, 100, () -> o.overlay, v -> o.overlay = v));
+        list.add(slider("Розмір %", 50, 200, () -> Math.round(c.scale * 100), v -> c.scale = v / 100f));
+        list.add(slider("Ширина +", 0, 80, () -> c.extraWidth, v -> c.extraWidth = v));
+        list.add(slider("Висота", 14, 32, () -> c.height, v -> c.height = v));
+        list.add(slider("Анімація", 4, 30, () -> c.speed, v -> c.speed = v));
+        list.add(flag("Логотип", () -> c.showLogo, () -> c.showLogo = !c.showLogo));
+        list.add(flag("FPS", () -> c.showFps, () -> c.showFps = !c.showFps));
+        list.add(flag("Ping", () -> c.showPing, () -> c.showPing = !c.showPing));
+        list.add(button(() -> "Скинути позицію", () -> {
+            c.x = 0.5f;
+            c.y = 0.02f;
+        }));
+        entries.add(new Entry("HUD", "Dynamic Island", () -> c.enabled,
+                () -> c.enabled = !c.enabled, list));
+
         for (Widget widget : Widget.values()) {
             HudConfig.Element e = hud.element(widget);
-            entries.add(new Entry("HUD", widget.label, () -> e.enabled, () -> {
-                e.enabled = !e.enabled;
-                hud.config.save();
-            }, () -> mc.setScreen(new HudEditorScreen(hud, widget))));
+            List<Setting> s = new ArrayList<>();
+            s.add(slider("Розмір %", 50, 200, () -> Math.round(e.scale * 100), v -> e.scale = v / 100f));
+            s.add(slider("Фон %", 0, 100, () -> e.background, v -> e.background = v));
+            s.add(slider("Текст %", 0, 100, () -> e.text, v -> e.text = v));
+            s.add(button(() -> "Колір: " + COLOR_NAMES[colorIndex(e.color)],
+                    () -> e.color = COLORS[(colorIndex(e.color) + 1) % COLORS.length]));
+            s.add(flag("Ховати в чаті", () -> e.hideInChat, () -> e.hideInChat = !e.hideInChat));
+            s.add(button(() -> "Скинути позицію", () -> {
+                e.x = widget.x;
+                e.y = widget.y;
+            }));
+            entries.add(new Entry("HUD", widget.label, () -> e.enabled,
+                    () -> e.enabled = !e.enabled, s));
         }
+    }
+
+    private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
+        return new Setting(() -> name + "  " + get.getAsInt(), min, max, get, set, null);
+    }
+
+    private static Setting button(Supplier<String> label, Runnable click) {
+        return new Setting(label, 0, 0, null, null, click);
+    }
+
+    private static Setting flag(String name, BooleanSupplier on, Runnable flip) {
+        return button(() -> name + (on.getAsBoolean() ? ": так" : ": ні"), flip);
+    }
+
+    private static int colorIndex(int color) {
+        for (int i = 0; i < COLORS.length; i++) {
+            if (COLORS[i] == color) return i;
+        }
+        return 0;
     }
 
     public static Component text(String value) {
@@ -90,18 +159,41 @@ public final class QMenuScreen extends Screen {
         addRenderableWidget(search);
     }
 
-    private List<Entry> visible() {
-        return entries.stream().filter(e -> query.isEmpty()
-                ? e.category.equals(category) : e.name.toLowerCase().contains(query)).toList();
+    private int top() { return py + 40; }
+    private int bottom() { return py + ph - 8; }
+    private int listX() { return px + SIDE; }
+    private int listW() { return pw - SIDE - 8; }
+
+    private List<Line> lines() {
+        List<Line> lines = new ArrayList<>();
+        int y = top() - scroll;
+        for (Entry e : entries) {
+            boolean shown = query.isEmpty() ? e.category.equals(category)
+                    : e.name.toLowerCase().contains(query);
+            if (!shown) continue;
+            lines.add(new Line(e, null, y, ROW - 3));
+            y += ROW;
+            if (e != expanded) continue;
+            for (Setting s : e.settings) {
+                lines.add(new Line(e, s, y, SUB - 2));
+                y += SUB;
+            }
+        }
+        return lines;
     }
 
-    private int rows() {
-        return (ph - 48) / ROW;
+    private void clampScroll() {
+        int total = 0;
+        for (Line line : lines()) total += line.h + (line.setting == null ? 3 : 2);
+        scroll = Math.max(0, Math.min(scroll, total - (bottom() - top())));
     }
+
+    private int barX() { return listX() + 118; }
+    private int barW() { return Math.max(40, listW() - 132); }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        // Без розмиття й затемнення, щоб гру було видно крізь меню.
+        // Без розмиття, щоб гру було видно крізь меню.
     }
 
     @Override
@@ -115,23 +207,57 @@ public final class QMenuScreen extends Screen {
             if (active) round(g, px + 8, y, SIDE - 16, 22, 8, ACTIVE);
             g.drawString(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFA0A2AA, false);
         }
-        round(g, px + SIDE, py + 9, pw - SIDE - 8, 24, 8, CARD);
+        round(g, listX(), py + 9, listW(), 24, 8, CARD);
 
-        List<Entry> list = visible();
-        if (list.isEmpty()) {
-            g.drawString(font, text("Ще немає модулів"), px + SIDE + 10, py + 52, 0xFFA0A2AA, false);
+        List<Line> lines = lines();
+        if (lines.isEmpty()) {
+            g.drawString(font, text("Ще немає модулів"), listX() + 10, top() + 10, 0xFFA0A2AA, false);
         }
-        for (int i = scroll; i < list.size() && i < scroll + rows(); i++) {
-            Entry e = list.get(i);
-            int x = px + SIDE, y = py + 42 + (i - scroll) * ROW, w = pw - SIDE - 8;
-            boolean on = e.on.getAsBoolean();
-            round(g, x, y, w, 25, 8, CARD);
-            g.drawString(font, text(e.name), x + 10, y + 9, 0xFFF4F5FA, false);
-            g.drawString(font, text("•••"), x + w - 62, y + 8, 0xFFA0A2AA, false);
-            round(g, x + w - 38, y + 6, 28, 13, 6.5f, on ? 0xFFB8BCC4 : 0xB03A3A41);
-            round(g, x + w - (on ? 22 : 36), y + 7, 11, 11, 5.5f, on ? 0xFF0B0B0D : 0xFFA0A2AA);
+        g.enableScissor(listX(), top(), listX() + listW(), bottom());
+        for (Line line : lines) {
+            if (line.y + line.h < top() || line.y > bottom()) continue;
+            if (line.setting == null) {
+                drawModule(g, line);
+            } else {
+                drawSetting(g, line);
+            }
         }
+        g.disableScissor();
         super.render(g, mouseX, mouseY, delta);
+    }
+
+    private void drawModule(GuiGraphics g, Line line) {
+        int x = listX(), y = line.y, w = listW();
+        boolean on = line.entry.on.getAsBoolean();
+        round(g, x, y, w, line.h, 8, line.entry == expanded ? ACTIVE : CARD);
+        g.drawString(font, text(line.entry.name), x + 10, y + 9, 0xFFF4F5FA, false);
+        g.drawString(font, text("•••"), x + w - 62, y + 8, 0xFFA0A2AA, false);
+        round(g, x + w - 38, y + 6, 28, 13, 6.5f, on ? 0xFFB8BCC4 : 0xB03A3A41);
+        round(g, x + w - (on ? 22 : 36), y + 7, 11, 11, 5.5f, on ? 0xFF0B0B0D : 0xFFA0A2AA);
+    }
+
+    private void drawSetting(GuiGraphics g, Line line) {
+        Setting s = line.setting;
+        int x = listX() + 10, y = line.y;
+        round(g, x, y, listW() - 10, line.h, 6, CARD);
+        g.drawString(font, text(s.label.get()), x + 8, y + 6, 0xFFD0D2D8, false);
+        if (s.set == null) return;
+        float part = (s.get.getAsInt() - s.min) / (float) (s.max - s.min);
+        part = Math.max(0, Math.min(1, part));
+        round(g, barX(), y + 8, barW(), 4, 2, 0xFF3A3A41);
+        int fill = Math.round(barW() * part);
+        if (fill > 0) round(g, barX(), y + 8, fill, 4, 2, 0xFFB8BCC4);
+        round(g, barX() + fill - 4, y + 6, 8, 8, 4, 0xFFF4F5FA);
+    }
+
+    private void slide(double mx) {
+        double part = Math.max(0, Math.min(1, (mx - barX()) / barW()));
+        sliding.set.accept((int) Math.round(sliding.min + part * (sliding.max - sliding.min)));
+    }
+
+    private void save() {
+        island.config.save();
+        hud.config.save();
     }
 
     @Override
@@ -142,30 +268,79 @@ public final class QMenuScreen extends Screen {
             int y = py + 44 + i * TAB;
             if (mx >= px + 8 && mx < px + SIDE - 8 && my >= y && my < y + 22 && y + 22 <= py + ph) {
                 category = CATEGORIES[i];
+                expanded = null;
                 scroll = 0;
                 query = "";
                 rebuildWidgets();
                 return true;
             }
         }
-        List<Entry> list = visible();
-        for (int i = scroll; i < list.size() && i < scroll + rows(); i++) {
-            int x = px + SIDE, y = py + 42 + (i - scroll) * ROW, w = pw - SIDE - 8;
-            if (mx >= x && mx < x + w && my >= y && my < y + 25) {
-                if (event.button() == 1 || (mx >= x + w - 70 && mx < x + w - 42)) {
-                    list.get(i).open.run();
-                } else {
-                    list.get(i).toggle.run();
-                }
-                return true;
-            }
+        if (mx < listX() || mx >= listX() + listW() || my < top() || my >= bottom()) return false;
+        pressed = null;
+        for (Line line : lines()) {
+            if (my >= line.y && my < line.y + line.h) pressed = line;
         }
-        return false;
+        pressedButton = event.button();
+        pressX = mx;
+        pressY = my;
+        scrolling = false;
+        if (pressed != null && pressed.setting != null && pressed.setting.set != null
+                && mx >= barX() - 6) {
+            sliding = pressed.setting;
+            slide(mx);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (sliding != null) {
+            slide(event.x());
+            return true;
+        }
+        if (pressX > 0 && (scrolling || Math.abs(event.y() - pressY) > 4)) {
+            scrolling = true;
+            scroll -= (int) Math.round(dy);
+            clampScroll();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (sliding != null) {
+            sliding = null;
+            save();
+        } else if (pressed != null && !scrolling) {
+            activate(pressed);
+        }
+        pressed = null;
+        pressX = 0;
+        return super.mouseReleased(event);
+    }
+
+    private void activate(Line line) {
+        if (line.setting != null) {
+            if (line.setting.click == null) return;
+            line.setting.click.run();
+        } else {
+            int x = listX(), w = listW();
+            boolean dots = pressX >= x + w - 70 && pressX < x + w - 42;
+            if (pressedButton == 1 || dots) {
+                expanded = expanded == line.entry ? null : line.entry;
+                clampScroll();
+                return;
+            }
+            line.entry.toggle.run();
+        }
+        save();
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-        scroll = Math.max(0, Math.min(Math.max(0, visible().size() - rows()), scroll - (int) Math.signum(dy)));
+        scroll -= (int) Math.round(dy * 20);
+        clampScroll();
         return true;
     }
 
@@ -176,6 +351,11 @@ public final class QMenuScreen extends Screen {
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        save();
     }
 
     @Override
