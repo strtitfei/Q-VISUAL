@@ -6,6 +6,8 @@ import dev.qvisual.module.utility.LockSlot;
 import dev.qvisual.module.utility.PickupLogger;
 import dev.qvisual.module.utility.Predictions;
 import dev.qvisual.module.utility.TotemTracker;
+import dev.qvisual.module.visual.CustomHand;
+import dev.qvisual.module.visual.Fx;
 import dev.qvisual.module.visual.ItemHighlighter;
 import dev.qvisual.module.visual.TargetEsp;
 import dev.qvisual.module.visual.WorldParticles;
@@ -68,6 +70,8 @@ public final class Modules {
         add("Utility", "Streamer Mode");
         Predictions.register();
         TargetEsp.register();
+        CustomHand.register();
+        Fx.register();
     }
 
     private static void save() {
