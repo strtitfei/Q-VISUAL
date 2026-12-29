@@ -118,6 +118,8 @@ public final class QMenuScreen extends Screen {
                         button(() -> "Стан: " + Profiles.status(), null))));
 
         var v = Visuals.data();
+        entries.add(new Entry("Utility", "Auto Respawn", () -> v.autoRespawn,
+                () -> v.autoRespawn = !v.autoRespawn, List.of()));
         entries.add(new Entry("Visuals", "Приціл", () -> v.crosshair, () -> v.crosshair = !v.crosshair,
                 List.of(
                         slider("Довжина", 2, 40, () -> v.length, n -> v.length = n),
