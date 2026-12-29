@@ -1,8 +1,5 @@
-name: api
-on:
-  push:
-    branches: ['26.3']
-    paths: ['.github/workflows/api.yml']
+name: build
+on: [push, workflow_dispatch]
 
 jobs:
   api:
@@ -33,8 +30,7 @@ jobs:
           for jar in jars:
               for e in zipfile.ZipFile(jar).namelist():
                   if e.startswith('net/minecraft/') and e.endswith('.class'):
-                      name = e[:-6].split('/')[-1]
-                      if want.fullmatch(name):
+                      if want.fullmatch(e[:-6].split('/')[-1]):
                           classes.add(e[:-6].replace('/', '.'))
           out = subprocess.run(['javap', '-p', '-classpath', ':'.join(jars)] + sorted(classes),
                                capture_output=True, text=True)
