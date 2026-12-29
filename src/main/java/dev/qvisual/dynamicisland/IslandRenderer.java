@@ -1,6 +1,7 @@
 package dev.qvisual.dynamicisland;
 
 import dev.qvisual.config.IslandConfig;
+import dev.qvisual.module.Modules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
@@ -59,7 +60,8 @@ public final class IslandRenderer {
         PlayerInfo info = mc.getConnection() == null ? null
                 : mc.getConnection().getPlayerInfo(mc.player.getUUID());
 
-        Component name = text(mc.player.getName().getString());
+        Component name = text(Modules.enabled("Streamer Mode")
+                ? "Streamer" : mc.player.getName().getString());
         List<Part> parts = new ArrayList<>();
         if (config.showPing) {
             parts.add(new Part(text(info == null ? "—" : String.valueOf(info.getLatency())), text(" ms")));
@@ -117,7 +119,9 @@ public final class IslandRenderer {
         int y = (header - 8) / 2;
         int x = Math.round(startX) + (config.showLogo ? 22 : 0);
 
-        if (a.icon > 0) PlayerFaceExtractor.extractRenderState(g, mc.player.getSkin(), x, (header - 9) / 2, 9);
+        if (a.icon > 0) {
+            PlayerFaceExtractor.extractRenderState(g, mc.player.getSkin(), x, (header - 9) / 2, 9);
+        }
         x += 13;
         g.text(mc.font, name, x, y, white, false);
         x += mc.font.width(name);
