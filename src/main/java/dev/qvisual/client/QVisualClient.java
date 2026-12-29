@@ -11,6 +11,7 @@ import dev.qvisual.gui.QMenuScreen;
 import dev.qvisual.hud.HudEditorScreen;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.utility.AutoRespawn;
 import dev.qvisual.module.visual.Visuals;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -28,6 +29,7 @@ public final class QVisualClient implements ClientModInitializer {
         HudRenderer hud = new HudRenderer(HudConfig.load());
         Notifications.register(island, hud);
         Visuals.register();
+        AutoRespawn.register();
         Profiles.register(island, hud);
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
