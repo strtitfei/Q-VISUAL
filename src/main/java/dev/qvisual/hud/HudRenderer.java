@@ -2,6 +2,7 @@ package dev.qvisual.hud;
 
 import dev.qvisual.config.HudConfig;
 import dev.qvisual.dynamicisland.IslandRenderer;
+import dev.qvisual.module.Modules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
@@ -94,7 +95,8 @@ public final class HudRenderer {
         }
     }
 
-    private void begin(GuiGraphicsExtractor g, Minecraft mc, Widget widget, HudConfig.Element e, int w, int h) {
+    private void begin(GuiGraphicsExtractor g, Minecraft mc, Widget widget, HudConfig.Element e,
+                       int w, int h) {
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         int bw = Math.round(w * e.scale), bh = Math.round(h * e.scale);
         int x = Math.max(0, Math.min(sw - bw, Math.round(e.x * sw)));
@@ -148,7 +150,8 @@ public final class HudRenderer {
         LivingEntity shown = target != null ? target : editing ? mc.player : null;
         if (shown == null) return;
 
-        Component name = text(shown.getName().getString());
+        Component name = text(Modules.enabled("Streamer Mode")
+                ? "Гравець" : shown.getName().getString());
         Component hp = text(String.format("%.1f HP  ·  %.1f м",
                 shown.getHealth(), mc.player.distanceTo(shown)));
         int textX = shown instanceof AbstractClientPlayer ? 40 : 8;
