@@ -5,9 +5,13 @@
   "name": "Q VISUAL",
   "description": "Q VISUAL client for Minecraft 26.3",
   "environment": "client",
-  "mixins": ["qvisual.mixins.json"],
+  "mixins": [
+    "qvisual.mixins.json"
+  ],
   "entrypoints": {
-    "client": ["dev.qvisual.client.QVisualClient"]
+    "client": [
+      "dev.qvisual.client.QVisualClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.19.5",
@@ -15,5 +19,7 @@
     "java": ">=25",
     "fabric-api": "*"
   },
-  "suggests": { "sodium": "*" }
+  "suggests": {
+    "sodium": "*"
+  }
 }

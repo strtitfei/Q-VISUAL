@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.qvisual.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClockInstanceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

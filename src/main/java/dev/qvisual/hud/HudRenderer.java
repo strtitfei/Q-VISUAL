@@ -3,8 +3,8 @@ package dev.qvisual.hud;
 import dev.qvisual.config.HudConfig;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
@@ -63,16 +63,16 @@ public final class HudRenderer {
         return Component.literal(value).withStyle(font);
     }
 
-    public void render(GuiGraphics g) {
+    public void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         bounds.clear();
-        if (mc.player == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
         font = mc.getResourceManager().getResource(TTF).isPresent() ? INTER : Style.EMPTY;
         updateTarget(mc);
 
         for (Widget widget : Widget.values()) {
             HudConfig.Element e = element(widget);
-            if (!e.enabled || (!editing && e.hideInChat && mc.screen instanceof ChatScreen)) continue;
+            if (!e.enabled || (!editing && e.hideInChat && mc.gui.screen() instanceof ChatScreen)) continue;
             if (widget == Widget.TARGET) {
                 drawTarget(g, mc, e);
             } else {
@@ -94,7 +94,7 @@ public final class HudRenderer {
         }
     }
 
-    private void begin(GuiGraphics g, Minecraft mc, Widget widget, HudConfig.Element e, int w, int h) {
+    private void begin(GuiGraphicsExtractor g, Minecraft mc, Widget widget, HudConfig.Element e, int w, int h) {
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
         int bw = Math.round(w * e.scale), bh = Math.round(h * e.scale);
         int x = Math.max(0, Math.min(sw - bw, Math.round(e.x * sw)));
@@ -119,7 +119,7 @@ public final class HudRenderer {
         return (Math.round(e.text * 2.55f) << 24) | (rgb & 0xFFFFFF);
     }
 
-    private void drawList(GuiGraphics g, Minecraft mc, Widget widget, HudConfig.Element e) {
+    private void drawList(GuiGraphicsExtractor g, Minecraft mc, Widget widget, HudConfig.Element e) {
         List<Row> rows = rows(mc, widget);
         if (rows.isEmpty() && !editing) return;
 
@@ -132,19 +132,19 @@ public final class HudRenderer {
             h += row.icon.isEmpty() ? 12 : 17;
         }
         begin(g, mc, widget, e, w + 16, h);
-        g.drawString(mc.font, text(widget.label), 8, 6, color(e, 0x9A9CA3), false);
+        g.text(mc.font, text(widget.label), 8, 6, color(e, 0x9A9CA3), false);
         int y = 17;
         for (int i = 0; i < rows.size(); i++) {
             ItemStack icon = rows.get(i).icon;
-            if (!icon.isEmpty()) g.renderItem(icon, 8, y);
-            g.drawString(mc.font, texts.get(i), icon.isEmpty() ? 8 : 28,
+            if (!icon.isEmpty()) g.item(icon, 8, y);
+            g.text(mc.font, texts.get(i), icon.isEmpty() ? 8 : 28,
                     y + (icon.isEmpty() ? 2 : 4), color(e, e.color), false);
             y += icon.isEmpty() ? 12 : 17;
         }
         g.pose().popMatrix();
     }
 
-    private void drawTarget(GuiGraphics g, Minecraft mc, HudConfig.Element e) {
+    private void drawTarget(GuiGraphicsExtractor g, Minecraft mc, HudConfig.Element e) {
         LivingEntity shown = target != null ? target : editing ? mc.player : null;
         if (shown == null) return;
 
@@ -156,10 +156,10 @@ public final class HudRenderer {
 
         begin(g, mc, Widget.TARGET, e, w, 40);
         if (shown instanceof AbstractClientPlayer player && e.text > 0) {
-            PlayerFaceRenderer.draw(g, player.getSkin(), 7, 6, 28);
+            PlayerFaceExtractor.extractRenderState(g, player.getSkin(), 7, 6, 28);
         }
-        g.drawString(mc.font, name, textX, 7, color(e, e.color), false);
-        g.drawString(mc.font, hp, textX, 19, color(e, 0x9A9CA3), false);
+        g.text(mc.font, name, textX, 7, color(e, e.color), false);
+        g.text(mc.font, hp, textX, 19, color(e, 0x9A9CA3), false);
         float part = Math.max(0, Math.min(1, shown.getHealth() / shown.getMaxHealth()));
         g.fill(textX, 31, w - 8, 34, color(e, 0x2A2A2E));
         g.fill(textX, 31, textX + Math.round((w - 8 - textX) * part), 34, color(e, 0xB8BCC4));

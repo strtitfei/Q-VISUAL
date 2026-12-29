@@ -4,11 +4,10 @@ import com.google.gson.Gson;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.ShapeRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -63,19 +62,21 @@ public final class Visuals {
             if (data().crosshair) {
                 crosshair(g);
             } else {
-                vanilla.render(g, delta);
+                vanilla.extractRenderState(g, delta);
             }
         });
 
-        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> {
+        LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> {
             Data d = data();
             if (!d.outline) return true;
-            var camera = context.worldState().cameraRenderState.pos;
+            var camera = context.levelState().cameraRenderState.pos;
             var pos = state.pos();
-            ShapeRenderer.renderShape(context.matrices(),
-                    context.consumers().getBuffer(RenderTypes.lines()), state.shape(),
-                    pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z,
-                    argb(d.blockAlpha, d.blockColor), d.blockWidth);
+            var pose = context.poseStack();
+            pose.pushPose();
+            pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+            context.submitNodeCollector().submitShapeOutline(pose, state.shape(), RenderTypes.lines(),
+                    argb(d.blockAlpha, d.blockColor), d.blockWidth, state.isTranslucent());
+            pose.popPose();
             return false;
         });
 
@@ -88,11 +89,6 @@ public final class Visuals {
         if (level == null || player == null || mc.isPaused()) return;
         Data d = data();
 
-        if (d.time) {
-            // У Minecraft 0 тіків = 6:00.
-            long dayTime = Math.floorMod(d.hour - 6, 24) * 1000L;
-            level.setTimeFromServer(level.getGameTime(), dayTime, false);
-        }
 
         double x = player.getX(), y = player.getY(), z = player.getZ();
         double moved = (x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ);
@@ -120,9 +116,9 @@ public final class Visuals {
         return (Math.round(Math.max(0, Math.min(100, percent)) * 2.55f) << 24) | (rgb & 0xFFFFFF);
     }
 
-    private static void crosshair(GuiGraphics g) {
+    private static void crosshair(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
+        if (mc.gui.hud.isHidden() || !mc.options.getCameraType().isFirstPerson()) return;
         Data d = data();
         float gs = (float) mc.getWindow().getGuiScale();
         int cx = Math.round(mc.getWindow().getGuiScaledWidth() * gs / 2f);

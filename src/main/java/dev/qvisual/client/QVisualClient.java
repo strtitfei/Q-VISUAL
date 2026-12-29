@@ -14,11 +14,10 @@ import dev.qvisual.hud.Widget;
 import dev.qvisual.module.visual.Visuals;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public final class QVisualClient implements ClientModInitializer {
     public static final String MOD_ID = "qvisual";
@@ -36,19 +35,19 @@ public final class QVisualClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "island"),
                 (graphics, delta) -> island.render(graphics));
 
-        KeyMapping menu = key("Q VISUAL: меню", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        KeyMapping editor = key("Q VISUAL: редактор HUD", GLFW.GLFW_KEY_RIGHT_CONTROL);
+        KeyMapping menu = key("Q VISUAL: меню", InputConstants.KEY_RSHIFT);
+        KeyMapping editor = key("Q VISUAL: редактор HUD", InputConstants.KEY_RCONTROL);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (menu.consumeClick()) client.setScreen(new QMenuScreen(island, hud));
-            while (editor.consumeClick()) client.setScreen(new HudEditorScreen(hud, Widget.ARMOR));
+            while (menu.consumeClick()) client.gui.setScreen(new QMenuScreen(island, hud));
+            while (editor.consumeClick()) client.gui.setScreen(new HudEditorScreen(hud, Widget.ARMOR));
         });
 
         ChatEditor.register(island, hud);
     }
 
     private static KeyMapping key(String name, int code) {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                name, InputConstants.Type.KEYSYM, code, KeyMapping.Category.MISC));
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                name, InputConstants.Type.KEYBOARD, code, KeyMapping.Category.MISC));
     }
 }

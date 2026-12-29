@@ -115,7 +115,7 @@ public final class Notifications {
             wait = 40;
         }
         // Після входу та з відкритими скринями не сповіщаємо про переміщення речей.
-        if (wait > 0 || (mc.screen != null && !(mc.screen instanceof ChatScreen))) {
+        if (wait > 0 || (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen))) {
             if (wait > 0) wait--;
             counts = now;
             return;

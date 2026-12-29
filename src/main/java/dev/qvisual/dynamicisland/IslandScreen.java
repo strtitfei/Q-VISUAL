@@ -1,7 +1,8 @@
 package dev.qvisual.dynamicisland;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.qvisual.config.IslandConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -81,7 +82,7 @@ public final class IslandScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() == 0 && island.contains(event.x(), event.y())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && island.contains(event.x(), event.y())) {
             dragging = true;
             grabX = event.x() - (island.boundsX() + island.boundsW() / 2.0);
             grabY = event.y() - island.boundsY();
@@ -105,7 +106,7 @@ public final class IslandScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // Без затемнення.
     }
 

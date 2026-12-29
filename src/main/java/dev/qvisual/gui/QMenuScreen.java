@@ -1,5 +1,6 @@
 package dev.qvisual.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.qvisual.config.HudConfig;
 import dev.qvisual.config.Profiles;
 import dev.qvisual.dynamicisland.IslandRenderer;
@@ -7,7 +8,7 @@ import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
 import dev.qvisual.module.visual.Visuals;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -16,7 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -173,7 +173,7 @@ public final class QMenuScreen extends Screen {
         return Component.literal(value).withStyle(has ? INTER : Style.EMPTY);
     }
 
-    public static void round(GuiGraphics g, int x, int y, int w, int h, float r, int color) {
+    public static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, float r, int color) {
         float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
         g.pose().pushMatrix();
         g.pose().translate(x, y);
@@ -232,26 +232,26 @@ public final class QMenuScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // Без розмиття, щоб гру було видно крізь меню.
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         round(g, px, py, pw, ph, 14, PANEL);
-        g.drawString(font, text("Q VISUAL"), px + 16, py + 16, 0xFFF4F5FA, false);
+        g.text(font, text("Q VISUAL"), px + 16, py + 16, 0xFFF4F5FA, false);
         for (int i = 0; i < CATEGORIES.length; i++) {
             int y = py + 44 + i * TAB;
             if (y + 22 > py + ph) break;
             boolean active = query.isEmpty() && CATEGORIES[i].equals(category);
             if (active) round(g, px + 8, y, SIDE - 16, 22, 8, ACTIVE);
-            g.drawString(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFA0A2AA, false);
+            g.text(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFA0A2AA, false);
         }
         round(g, listX(), py + 9, listW(), 24, 8, CARD);
 
         List<Line> lines = lines();
         if (lines.isEmpty()) {
-            g.drawString(font, text("Ще немає модулів"), listX() + 10, top() + 10, 0xFFA0A2AA, false);
+            g.text(font, text("Ще немає модулів"), listX() + 10, top() + 10, 0xFFA0A2AA, false);
         }
         g.enableScissor(listX(), top(), listX() + listW(), bottom());
         for (Line line : lines) {
@@ -263,24 +263,24 @@ public final class QMenuScreen extends Screen {
             }
         }
         g.disableScissor();
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
-    private void drawModule(GuiGraphics g, Line line) {
+    private void drawModule(GuiGraphicsExtractor g, Line line) {
         int x = listX(), y = line.y, w = listW();
         boolean on = line.entry.on.getAsBoolean();
         round(g, x, y, w, line.h, 8, line.entry == expanded ? ACTIVE : CARD);
-        g.drawString(font, text(line.entry.name), x + 10, y + 9, 0xFFF4F5FA, false);
-        g.drawString(font, text("•••"), x + w - 62, y + 8, 0xFFA0A2AA, false);
+        g.text(font, text(line.entry.name), x + 10, y + 9, 0xFFF4F5FA, false);
+        g.text(font, text("•••"), x + w - 62, y + 8, 0xFFA0A2AA, false);
         round(g, x + w - 38, y + 6, 28, 13, 6.5f, on ? 0xFFB8BCC4 : 0xB03A3A41);
         round(g, x + w - (on ? 22 : 36), y + 7, 11, 11, 5.5f, on ? 0xFF0B0B0D : 0xFFA0A2AA);
     }
 
-    private void drawSetting(GuiGraphics g, Line line) {
+    private void drawSetting(GuiGraphicsExtractor g, Line line) {
         Setting s = line.setting;
         int x = listX() + 10, y = line.y;
         round(g, x, y, listW() - 10, line.h, 6, CARD);
-        g.drawString(font, text(s.label.get()), x + 8, y + 6, 0xFFD0D2D8, false);
+        g.text(font, text(s.label.get()), x + 8, y + 6, 0xFFD0D2D8, false);
         if (s.set == null) return;
         float part = (s.get.getAsInt() - s.min) / (float) (s.max - s.min);
         part = Math.max(0, Math.min(1, part));
@@ -369,7 +369,7 @@ public final class QMenuScreen extends Screen {
         } else {
             int x = listX(), w = listW();
             boolean dots = pressX >= x + w - 70 && pressX < x + w - 42;
-            if (pressedButton == 1 || dots) {
+            if (pressedButton == InputConstants.MOUSE_BUTTON_RIGHT || dots) {
                 expanded = expanded == line.entry ? null : line.entry;
                 clampScroll();
                 return;
@@ -388,7 +388,7 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if (event.key() == InputConstants.KEY_RSHIFT) {
             onClose();
             return true;
         }

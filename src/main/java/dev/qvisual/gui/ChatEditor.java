@@ -1,12 +1,13 @@
 package dev.qvisual.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
 public final class ChatEditor {
@@ -31,7 +32,7 @@ public final class ChatEditor {
             if (!(screen instanceof ChatScreen)) return;
             editor.reset();
             hud.editing = true;
-            ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> editor.render(g, mx, my));
+            ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> editor.render(g, mx, my));
             ScreenMouseEvents.allowMouseClick(screen).register(
                     (s, click) -> !editor.click(click.x(), click.y(), click.button()));
             ScreenMouseEvents.allowMouseRelease(screen).register((s, click) -> {
@@ -66,7 +67,7 @@ public final class ChatEditor {
     private boolean click(double mx, double my, int button) {
         if (popup != -2 && mx >= popupX && mx < popupX + W && my >= popupY && my < popupY + H) {
             int row = (int) ((my - popupY - 16) / 18);
-            if (button == 0 && my >= popupY + 16 && row < 3) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && my >= popupY + 16 && row < 3) {
                 slider = row;
                 apply(mx);
             }
@@ -77,9 +78,9 @@ public final class ChatEditor {
         if (id == -2) return false;
         int[] b = box(id);
         if (b == null) return false;
-        if (button == 1) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             open(id, b);
-        } else if (button == 0) {
+        } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             dragging = id;
             grabX = mx - b[0];
             grabY = my - b[1];
@@ -157,7 +158,7 @@ public final class ChatEditor {
         }
     }
 
-    private void render(GuiGraphics g, int mx, int my) {
+    private void render(GuiGraphicsExtractor g, int mx, int my) {
         if (dragging != -2 && (Math.abs(mx - startX) >= 3 || Math.abs(my - startY) >= 3)) drag(mx, my);
         if (slider >= 0) apply(mx);
         if (popup == -2) return;
@@ -165,12 +166,12 @@ public final class ChatEditor {
         var font = Minecraft.getInstance().font;
         QMenuScreen.round(g, popupX, popupY, W, H, 8, 0xF00B0B0D);
         String title = popup == -1 ? "Dynamic Island" : Widget.values()[popup].label;
-        g.drawString(font, QMenuScreen.text(title), popupX + 8, popupY + 5, 0xFFF4F5FA, false);
+        g.text(font, QMenuScreen.text(title), popupX + 8, popupY + 5, 0xFFF4F5FA, false);
         for (int row = 0; row < 3; row++) {
             int y = popupY + 17 + row * 18;
             int v = value(row);
             double part = row == 0 ? (v - 50) / 150.0 : v / 100.0;
-            g.drawString(font, QMenuScreen.text(NAMES[row] + " " + v + "%"),
+            g.text(font, QMenuScreen.text(NAMES[row] + " " + v + "%"),
                     popupX + 8, y, 0xFFB9BDC5, false);
             QMenuScreen.round(g, popupX + 8, y + 11, W - 16, 3, 1.5f, 0xFF3A3A41);
             int fill = (int) Math.round((W - 16) * part);

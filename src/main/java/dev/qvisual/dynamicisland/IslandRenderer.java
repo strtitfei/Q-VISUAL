@@ -2,8 +2,8 @@ package dev.qvisual.dynamicisland;
 
 import dev.qvisual.config.IslandConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -45,10 +45,10 @@ public final class IslandRenderer {
 
     private record Part(Component value, Component unit) {}
 
-    public void render(GuiGraphics g) {
+    public void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         boundsW = boundsH = 0;
-        if (mc.player == null || mc.options.hideGui || (!config.enabled && preview == null)) return;
+        if (mc.player == null || mc.gui.hud.isHidden() || (!config.enabled && preview == null)) return;
 
         font = mc.getResourceManager().getResource(TTF).isPresent() ? INTER : Style.EMPTY;
 
@@ -117,15 +117,15 @@ public final class IslandRenderer {
         int y = (header - 8) / 2;
         int x = Math.round(startX) + (config.showLogo ? 22 : 0);
 
-        if (a.icon > 0) PlayerFaceRenderer.draw(g, mc.player.getSkin(), x, (header - 9) / 2, 9);
+        if (a.icon > 0) PlayerFaceExtractor.extractRenderState(g, mc.player.getSkin(), x, (header - 9) / 2, 9);
         x += 13;
-        g.drawString(mc.font, name, x, y, white, false);
+        g.text(mc.font, name, x, y, white, false);
         x += mc.font.width(name);
         for (Part part : parts) {
             x += 12;
-            g.drawString(mc.font, part.value, x, y, white, false);
+            g.text(mc.font, part.value, x, y, white, false);
             x += mc.font.width(part.value);
-            g.drawString(mc.font, part.unit, x, y, grey, false);
+            g.text(mc.font, part.unit, x, y, grey, false);
             x += mc.font.width(part.unit);
         }
 
@@ -136,10 +136,10 @@ public final class IslandRenderer {
                 g.pose().pushMatrix();
                 g.pose().translate(nx, header);
                 g.pose().scale(0.75f, 0.75f);
-                g.renderItem(notice.icon, 0, 0);
+                g.item(notice.icon, 0, 0);
                 g.pose().popMatrix();
             }
-            g.drawString(mc.font, message, nx + iconW, header + 2, argb(a.text * fade, 0xD0D2D8), false);
+            g.text(mc.font, message, nx + iconW, header + 2, argb(a.text * fade, 0xD0D2D8), false);
         }
         g.pose().popMatrix();
     }
@@ -149,7 +149,7 @@ public final class IslandRenderer {
         return (alpha << 24) | rgb;
     }
 
-    private static void logo(GuiGraphics g, float ox, float oy, float p, int color) {
+    private static void logo(GuiGraphicsExtractor g, float ox, float oy, float p, int color) {
         float half = 0.75f * p;
         float cx = ox + 5.5f * p, cy = oy + 5f * p, radius = 4f * p;
         float ax = ox + 6.8f * p, ay = oy + 6.3f * p, side = 4f * p;
@@ -169,12 +169,12 @@ public final class IslandRenderer {
         return dy <= 0 ? 0 : r - (float) Math.sqrt(Math.max(0, r * r - dy * dy));
     }
 
-    private static void pixel(GuiGraphics g, int x, int y, int color, float coverage) {
+    private static void pixel(GuiGraphicsExtractor g, int x, int y, int color, float coverage) {
         int alpha = Math.round((color >>> 24) * Math.max(0f, Math.min(1f, coverage)));
         if (alpha > 0) g.fill(x, y, x + 1, y + 1, (alpha << 24) | (color & 0xFFFFFF));
     }
 
-    private static void span(GuiGraphics g, float l, float r, int y, int color) {
+    private static void span(GuiGraphicsExtractor g, float l, float r, int y, int color) {
         if (r <= l || (color >>> 24) == 0) return;
         int il = (int) Math.ceil(l), ir = (int) Math.floor(r);
         if (ir < il) {
@@ -186,7 +186,7 @@ public final class IslandRenderer {
         if (r > ir) pixel(g, ir, y, color, r - ir);
     }
 
-    public static void shape(GuiGraphics g, int w, int h, float r, int t, int inner, int border) {
+    public static void shape(GuiGraphicsExtractor g, int w, int h, float r, int t, int inner, int border) {
         if ((border >>> 24) == 0) t = 0;
         for (int row = 0; row < h; row++) {
             float py = row + 0.5f;
@@ -204,7 +204,7 @@ public final class IslandRenderer {
         }
     }
 
-    private static void shadow(GuiGraphics g, int w, int h, float r, int off, int color) {
+    private static void shadow(GuiGraphicsExtractor g, int w, int h, float r, int off, int color) {
         for (int row = off; row < h + off; row++) {
             float s = inset(row - off + 0.5f, h, r);
             if (row >= h) {

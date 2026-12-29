@@ -1,7 +1,8 @@
 package dev.qvisual.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.qvisual.config.HudConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -82,7 +83,7 @@ public final class HudEditorScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         Widget hit = hud.at(event.x(), event.y());
-        if (hit == null || event.button() != 0) return false;
+        if (hit == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         selected = hit;
         dragging = true;
         int[] b = hud.bounds(hit);
@@ -108,7 +109,7 @@ public final class HudEditorScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // Без затемнення.
     }
 
