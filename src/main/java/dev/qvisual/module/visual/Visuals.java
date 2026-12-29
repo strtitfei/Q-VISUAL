@@ -22,6 +22,8 @@ public final class Visuals {
         public int length = 10, thickness = 2, gap = 6, crossColor = 0xF4F5FA, crossAlpha = 100;
         public int blockColor = 0xB8BCC4, blockAlpha = 100, blockWidth = 4;
         public boolean autoRespawn = false;
+        public boolean hitSound = false, hitBubble = false;
+        public int soundType = 0, soundVolume = 70, bubbleType = 0, bubbleCount = 20;
         public boolean time = false, trails = false;
         public int hour = 12, trailType = 0, trailCount = 2;
     }
