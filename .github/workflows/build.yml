@@ -1,8 +1,11 @@
-name: build
-on: [push, workflow_dispatch]
+name: api
+on:
+  push:
+    branches: ['26.3']
+    paths: ['.github/workflows/api.yml']
 
 jobs:
-  build:
+  api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,8 +16,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.6.0
-      - run: gradle build --stacktrace
+      - run: |
+          cat >> build.gradle <<'EOF'
+          tasks.register('printCp') {
+              doLast { file('cp.txt').text = sourceSets.main.compileClasspath.asPath }
+          }
+          EOF
+          gradle printCp
+          python3 - <<'EOF'
+          import re, subprocess, zipfile
+          want = re.compile(r'\w*(ItemInHand|HandRenderer|OverlayTexture|LivingEntityRenderer|'
+              r'ParticleEngine|FogRenderer|SkyRenderer)\w*|AbstractContainerScreen|'
+              r'AbstractContainerMenu|MultiPlayerGameMode|MouseHandler|Slot')
+          jars = [p for p in open('cp.txt').read().split(':') if p.endswith('.jar')]
+          classes = set()
+          for jar in jars:
+              for e in zipfile.ZipFile(jar).namelist():
+                  if e.startswith('net/minecraft/') and e.endswith('.class'):
+                      name = e[:-6].split('/')[-1]
+                      if want.fullmatch(name):
+                          classes.add(e[:-6].replace('/', '.'))
+          out = subprocess.run(['javap', '-p', '-classpath', ':'.join(jars)] + sorted(classes),
+                               capture_output=True, text=True)
+          open('api2.txt', 'w').write(out.stdout + out.stderr)
+          EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: q-visual-26.3
-          path: build/libs/*.jar
+          name: api2
+          path: api2.txt
