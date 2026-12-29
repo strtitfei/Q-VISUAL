@@ -14,11 +14,50 @@ jobs:
         with:
           gradle-version: 9.6.0
       - run: gradle build --stacktrace > build-log.txt 2>&1
+      - name: Dump API
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob, os, re, subprocess, zipfile
+          want = re.compile(r'(Minecraft|Gui|Hud|Options|ClientLevel|InputConstants|Screen|ChatScreen|'
+              r'GuiGraphicsExtractor|PlayerFaceExtractor|ShapeRenderer|ScreenEvents|ScreenMouseEvents|'
+              r'KeyMapping|KeyMappingHelper|LevelRenderEvents|LevelRenderContext|BlockOutlineRenderState|'
+              r'LevelRenderState|CameraRenderState|RenderTypes|GameRenderer|Camera|OptionInstance|HudElement|'
+              r'HudElementRegistry|VanillaHudElements|Window)$')
+          extra = re.compile(r'(Face|Outline|ShapeRender|LevelRender|GuiGraphics)')
+          jars, classes, names = [], set(), set()
+          for root in (os.path.expanduser('~/.gradle'), '.gradle'):
+              for jar in glob.glob(root + '/**/*.jar', recursive=True):
+                  try:
+                      entries = zipfile.ZipFile(jar).namelist()
+                  except Exception:
+                      continue
+                  found = [e[:-6] for e in entries if e.endswith('.class')
+                           and e.startswith(('net/minecraft/', 'com/mojang/blaze3d/platform/',
+                                             'net/fabricmc/fabric/api/client/'))]
+                  if not found:
+                      continue
+                  jars.append(jar)
+                  for c in found:
+                      parts = c.split('/')[-1].split('$')
+                      if any(p.isdigit() for p in parts):
+                          continue
+                      if extra.search(parts[0]):
+                          names.add(c)
+                      if want.match(parts[0]):
+                          classes.add(c.replace('/', '.'))
+          out = subprocess.run(['javap', '-p', '-constants', '-classpath', ':'.join(jars)] + sorted(classes),
+                               capture_output=True, text=True)
+          with open('api.txt', 'w') as f:
+              f.write('\n'.join(sorted(names)) + '\n\n' + out.stdout + out.stderr)
+          EOF
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: build-log
-          path: build-log.txt
+          path: |
+            build-log.txt
+            api.txt
       - uses: actions/upload-artifact@v4
         with:
           name: q-visual-26.3
