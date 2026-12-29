@@ -2,6 +2,8 @@ package dev.qvisual.module;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.qvisual.module.utility.PickupLogger;
+import dev.qvisual.module.utility.TotemTracker;
 import dev.qvisual.module.visual.WorldParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -56,6 +58,8 @@ public final class Modules {
 
         // Сюди додаються нові модулі.
         WorldParticles.register();
+        TotemTracker.register();
+        PickupLogger.register();
     }
 
     private static void save() {
