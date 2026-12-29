@@ -18,3 +18,44 @@ jobs:
         with:
           name: q-visual-26.3
           path: build/libs/*.jar
+
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.6.0
+      - run: |
+          cat >> build.gradle <<'EOF'
+          tasks.register('printCp') {
+              doLast { file('cp.txt').text = sourceSets.main.compileClasspath.asPath }
+          }
+          EOF
+          gradle printCp
+          python3 - <<'EOF'
+          import re, subprocess, zipfile
+          jars = [p for p in open('cp.txt').read().split(':') if p.endswith('.jar')]
+          classes = set()
+          for jar in jars:
+              z = zipfile.ZipFile(jar)
+              for e in z.namelist():
+                  if not (e.startswith('net/minecraft/client/') and e.endswith('.class')):
+                      continue
+                  name = e[:-6].split('/')[-1]
+                  if '$' in name or not re.search('Renderer|Hand|FirstPerson|HeldItem', name):
+                      continue
+                  if b'net/minecraft/world/InteractionHand' in z.read(e):
+                      classes.add(e[:-6].replace('/', '.'))
+          out = subprocess.run(['javap', '-p', '-classpath', ':'.join(jars)] + sorted(classes),
+                               capture_output=True, text=True)
+          open('api3.txt', 'w').write(out.stdout + out.stderr)
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api3
+          path: api3.txt
