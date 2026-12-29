@@ -21,6 +21,7 @@ public final class Visuals {
         public boolean crosshair = false, dot = true, outline = false;
         public int length = 10, thickness = 2, gap = 6, crossColor = 0xF4F5FA, crossAlpha = 100;
         public int blockColor = 0xB8BCC4, blockAlpha = 100, blockWidth = 4;
+        public boolean autoRespawn = false;
         public boolean time = false, trails = false;
         public int hour = 12, trailType = 0, trailCount = 2;
     }
@@ -89,13 +90,11 @@ public final class Visuals {
         if (level == null || player == null || mc.isPaused()) return;
         Data d = data();
 
-
         double x = player.getX(), y = player.getY(), z = player.getZ();
         double moved = (x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ);
         lastX = x;
         lastY = y;
         lastZ = z;
-        // Без сліду, коли стоїте, після телепорту або в невидимості.
         if (!d.trails || moved < 0.003 || moved > 64 || player.isInvisible() || player.isSpectator()) return;
 
         ParticleOptions[] types = {ParticleTypes.END_ROD, ParticleTypes.FLAME,
