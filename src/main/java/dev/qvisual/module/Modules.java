@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import dev.qvisual.module.utility.LockSlot;
 import dev.qvisual.module.utility.PickupLogger;
+import dev.qvisual.module.utility.Predictions;
 import dev.qvisual.module.utility.TotemTracker;
 import dev.qvisual.module.visual.ItemHighlighter;
+import dev.qvisual.module.visual.TargetEsp;
 import dev.qvisual.module.visual.WorldParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -64,6 +66,8 @@ public final class Modules {
         ItemHighlighter.register();
         LockSlot.register();
         add("Utility", "Streamer Mode");
+        Predictions.register();
+        TargetEsp.register();
     }
 
     private static void save() {
