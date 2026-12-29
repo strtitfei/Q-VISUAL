@@ -6,6 +6,7 @@ import dev.qvisual.config.Profiles;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.Modules;
 import dev.qvisual.module.visual.HitEffects;
 import dev.qvisual.module.visual.Visuals;
 import net.minecraft.client.Minecraft;
@@ -119,9 +120,14 @@ public final class QMenuScreen extends Screen {
                         button(() -> "Стан: " + Profiles.status(), null))));
 
         var v = Visuals.data();
+        for (var f : Modules.all()) {
+            entries.add(new Entry(f.category(), f.name(), f.on(), f.toggle(), f.options().stream()
+                    .map(s -> new Setting(s.label(), s.min(), s.max(), s.get(), s.set(), s.click()))
+                    .toList()));
+        }
         entries.add(new Entry("Utility", "Auto Respawn", () -> v.autoRespawn,
                 () -> v.autoRespawn = !v.autoRespawn, List.of()));
-        entries.add(new Entry("Visuals", "Hit Sound", () -> v.hitSound, () -> v.hitSound = !v.hitSound,
+        entries.add(new Entry("Combat", "Hit Sound", () -> v.hitSound, () -> v.hitSound = !v.hitSound,
                 List.of(
                         slider("Гучність", 0, 100, () -> v.soundVolume, n -> v.soundVolume = n),
                         button(() -> "Звук: " + HitEffects.SOUND_NAMES[Math.floorMod(v.soundType, 3)],
