@@ -6,6 +6,7 @@ import dev.qvisual.config.Profiles;
 import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.visual.HitEffects;
 import dev.qvisual.module.visual.Visuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -120,6 +121,16 @@ public final class QMenuScreen extends Screen {
         var v = Visuals.data();
         entries.add(new Entry("Utility", "Auto Respawn", () -> v.autoRespawn,
                 () -> v.autoRespawn = !v.autoRespawn, List.of()));
+        entries.add(new Entry("Visuals", "Hit Sound", () -> v.hitSound, () -> v.hitSound = !v.hitSound,
+                List.of(
+                        slider("Гучність", 0, 100, () -> v.soundVolume, n -> v.soundVolume = n),
+                        button(() -> "Звук: " + HitEffects.SOUND_NAMES[Math.floorMod(v.soundType, 3)],
+                                () -> v.soundType = Math.floorMod(v.soundType + 1, 3)))));
+        entries.add(new Entry("Visuals", "Hit Bubble", () -> v.hitBubble, () -> v.hitBubble = !v.hitBubble,
+                List.of(
+                        slider("Кількість", 8, 40, () -> v.bubbleCount, n -> v.bubbleCount = n),
+                        button(() -> "Вид: " + HitEffects.BUBBLE_NAMES[Math.floorMod(v.bubbleType, 3)],
+                                () -> v.bubbleType = Math.floorMod(v.bubbleType + 1, 3)))));
         entries.add(new Entry("Visuals", "Приціл", () -> v.crosshair, () -> v.crosshair = !v.crosshair,
                 List.of(
                         slider("Довжина", 2, 40, () -> v.length, n -> v.length = n),
