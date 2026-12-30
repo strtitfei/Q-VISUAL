@@ -33,6 +33,8 @@ public final class Notifications {
         }
     }
 
+    private static final String STATUS = "Module Status";
+
     private final IslandRenderer island;
     private final HudRenderer hud;
     private final ArrayDeque<Notice> queue = new ArrayDeque<>();
@@ -65,10 +67,26 @@ public final class Notifications {
             current = queue.poll();
             start = now;
         }
+        if (current == null && Modules.enabled(STATUS)) return status();
         return current;
     }
 
+    /** Постійний рядок з увімкненими модулями, коли сповіщень немає. */
+    private Notice status() {
+        var names = states.entrySet().stream()
+                .filter(Map.Entry::getValue)
+                .map(Map.Entry::getKey)
+                .filter(n -> !n.equals(STATUS) && !n.equals("Dynamic Island"))
+                .sorted()
+                .toList();
+        if (names.isEmpty()) return null;
+        String list = String.join(", ", names.subList(0, Math.min(3, names.size())));
+        if (names.size() > 3) list += "  +" + (names.size() - 3);
+        return new Notice(ItemStack.EMPTY, list, 0);
+    }
+
     float alpha() {
+        if (current == null) return 1f;
         long age = System.currentTimeMillis() - start;
         return Math.max(0, Math.min(1, Math.min(age / 200f, (duration() - age) / 300f)));
     }
