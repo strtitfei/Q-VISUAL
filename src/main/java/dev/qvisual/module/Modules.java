@@ -8,6 +8,7 @@ import dev.qvisual.module.utility.Predictions;
 import dev.qvisual.module.utility.TotemTracker;
 import dev.qvisual.module.visual.CustomHand;
 import dev.qvisual.module.visual.Fx;
+import dev.qvisual.module.visual.HitColor;
 import dev.qvisual.module.visual.ItemHighlighter;
 import dev.qvisual.module.visual.TargetEsp;
 import dev.qvisual.module.visual.WorldParticles;
@@ -72,6 +73,7 @@ public final class Modules {
         TargetEsp.register();
         CustomHand.register();
         Fx.register();
+        HitColor.register();
     }
 
     private static void save() {
