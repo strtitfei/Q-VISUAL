@@ -11,6 +11,7 @@ import dev.qvisual.module.visual.CustomHand;
 import dev.qvisual.module.visual.Fx;
 import dev.qvisual.module.visual.HitColor;
 import dev.qvisual.module.visual.ItemHighlighter;
+import dev.qvisual.module.visual.ParticleControl;
 import dev.qvisual.module.visual.TargetEsp;
 import dev.qvisual.module.visual.WorldParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -77,6 +78,7 @@ public final class Modules {
         HitColor.register();
         ItemScroller.register();
         add("HUD", "Module Status");
+        ParticleControl.register();
     }
 
     private static void save() {
