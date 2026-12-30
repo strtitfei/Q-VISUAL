@@ -76,6 +76,7 @@ public final class Modules {
         Fx.register();
         HitColor.register();
         ItemScroller.register();
+        add("HUD", "Module Status");
     }
 
     private static void save() {
