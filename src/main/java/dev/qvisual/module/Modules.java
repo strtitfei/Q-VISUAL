@@ -13,6 +13,7 @@ import dev.qvisual.module.visual.HitColor;
 import dev.qvisual.module.visual.ItemHighlighter;
 import dev.qvisual.module.visual.ParticleControl;
 import dev.qvisual.module.visual.TargetEsp;
+import dev.qvisual.module.visual.WorldCustomizer;
 import dev.qvisual.module.visual.WorldParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -79,6 +80,7 @@ public final class Modules {
         ItemScroller.register();
         add("HUD", "Module Status");
         ParticleControl.register();
+        WorldCustomizer.register();
     }
 
     private static void save() {
