@@ -3,6 +3,7 @@
   "package": "dev.qvisual.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ContainerAccessor",
     "FirstPersonMixin",
     "OverlayTextureMixin",
     "ClockInstanceMixin"
