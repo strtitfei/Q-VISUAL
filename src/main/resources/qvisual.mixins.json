@@ -6,7 +6,9 @@
     "ContainerAccessor",
     "FirstPersonMixin",
     "OverlayTextureMixin",
-    "ClockInstanceMixin"
+    "ClockInstanceMixin",
+    "FogColorMixin",
+    "SkyColorMixin"
   ],
   "injectors": {
     "defaultRequire": 1
