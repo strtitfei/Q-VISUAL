@@ -23,10 +23,9 @@ public final class CustomHand {
                 Modules.slider("anim.power", "Сила анімації %", 20, 200, 100));
     }
 
-    public static void apply(PoseStack pose, InteractionHand hand) {
+    public static void apply(PoseStack pose, InteractionHand hand, float swing) {
         if (!Modules.enabled(NAME)) return;
-        Minecraft mc = Minecraft.getInstance();
-        var player = mc.player;
+        var player = Minecraft.getInstance().player;
         if (player == null) return;
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND
                 ? player.getMainArm() : player.getMainArm().getOpposite();
@@ -41,8 +40,7 @@ public final class CustomHand {
         pose.scale(scale, scale, scale);
 
         int type = Math.floorMod(Modules.get("anim.type", 0), 4);
-        float swing = player.getAttackAnim(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-        if (type != 0 && hand == InteractionHand.MAIN_HAND && swing > 0) {
+        if (type != 0 && swing > 0) {
             float power = Modules.get("anim.power", 100) / 100f;
             float wave = (float) Math.sin(swing * Math.PI);
             if (type == 1) {
