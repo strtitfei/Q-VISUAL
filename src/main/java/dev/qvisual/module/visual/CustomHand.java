@@ -1,32 +1,39 @@
-package dev.qvisual.mixin;
+package dev.qvisual.module.visual;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.qvisual.module.visual.CustomHand;
-import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import com.mojang.math.Axis;
+import dev.qvisual.module.Modules;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.entity.HumanoidArm;
 
-@Mixin(FirstPersonHandsAndItemsRenderer.class)
-public class FirstPersonMixin {
-    @Inject(method = "submitArmWithItem", at = @At("HEAD"))
-    private void qvisual$before(PlayerRenderState p, FirstPersonHandsAndItemsRenderState s, float a, float b,
-            InteractionHand hand, float c, ItemStack stack, float d, PoseStack pose,
-            SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        pose.pushPose();
-        CustomHand.apply(pose, hand);
+public final class CustomHand {
+    private static final String NAME = "Custom Hand";
+
+    private CustomHand() {}
+
+    public static void register() {
+        Modules.add("Visuals", NAME,
+                Modules.slider("hand.x", "Вбік", -50, 50, 0),
+                Modules.slider("hand.y", "Вгору", -50, 50, 0),
+                Modules.slider("hand.z", "Далі", -50, 50, 0),
+                Modules.slider("hand.size", "Розмір %", 30, 150, 100),
+                Modules.slider("hand.turn", "Поворот", -90, 90, 0));
     }
 
-    @Inject(method = "submitArmWithItem", at = @At("RETURN"))
-    private void qvisual$after(PlayerRenderState p, FirstPersonHandsAndItemsRenderState s, float a, float b,
-            InteractionHand hand, float c, ItemStack stack, float d, PoseStack pose,
-            SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        pose.popPose();
+    public static void apply(PoseStack pose, InteractionHand hand) {
+        if (!Modules.enabled(NAME)) return;
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        HumanoidArm arm = hand == InteractionHand.MAIN_HAND
+                ? player.getMainArm() : player.getMainArm().getOpposite();
+        float side = arm == HumanoidArm.RIGHT ? 1f : -1f;
+        pose.translate(side * Modules.get("hand.x", 0) / 100f,
+                Modules.get("hand.y", 0) / 100f, -Modules.get("hand.z", 0) / 100f);
+        float scale = Modules.get("hand.size", 100) / 100f;
+        pose.translate(side * 0.56f, -0.52f, -0.72f);
+        pose.mulPose(Axis.YP.rotationDegrees(side * Modules.get("hand.turn", 0)));
+        pose.scale(scale, scale, scale);
+        pose.translate(-side * 0.56f, 0.52f, 0.72f);
     }
 }
