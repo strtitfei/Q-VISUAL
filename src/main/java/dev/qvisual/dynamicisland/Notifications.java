@@ -2,6 +2,8 @@ package dev.qvisual.dynamicisland;
 
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
+import dev.qvisual.module.Modules;
+import dev.qvisual.module.visual.Visuals;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -56,7 +58,6 @@ public final class Notifications {
         return Math.max(1, Math.min(10, island.config.noticeSeconds)) * 1000L;
     }
 
-    /** Поточне сповіщення або null. Наступне з черги береться лише після попереднього. */
     Notice current() {
         long now = System.currentTimeMillis();
         if (current != null && now - start > duration()) current = null;
@@ -67,7 +68,6 @@ public final class Notifications {
         return current;
     }
 
-    /** Плавна поява та зникнення, від 0 до 1. */
     float alpha() {
         long age = System.currentTimeMillis() - start;
         return Math.max(0, Math.min(1, Math.min(age / 200f, (duration() - age) / 300f)));
@@ -87,6 +87,17 @@ public final class Notifications {
     }
 
     private void tick(Minecraft mc) {
+        for (var f : Modules.all()) {
+            module(f.name(), f.on().getAsBoolean());
+        }
+        var v = Visuals.data();
+        module("Приціл", v.crosshair);
+        module("Підсвітка блоків", v.outline);
+        module("Time Changer", v.time);
+        module("Trails", v.trails);
+        module("Auto Respawn", v.autoRespawn);
+        module("Hit Sound", v.hitSound);
+        module("Hit Bubble", v.hitBubble);
         module("Dynamic Island", island.config.enabled);
         for (Widget widget : Widget.values()) {
             module(widget.label, hud.element(widget).enabled);
@@ -114,7 +125,6 @@ public final class Notifications {
             last = player;
             wait = 40;
         }
-        // Після входу та з відкритими скринями не сповіщаємо про переміщення речей.
         if (wait > 0 || (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen))) {
             if (wait > 0) wait--;
             counts = now;
