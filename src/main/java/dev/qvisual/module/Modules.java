@@ -2,6 +2,7 @@ package dev.qvisual.module;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.qvisual.module.utility.ItemScroller;
 import dev.qvisual.module.utility.LockSlot;
 import dev.qvisual.module.utility.PickupLogger;
 import dev.qvisual.module.utility.Predictions;
@@ -74,6 +75,7 @@ public final class Modules {
         CustomHand.register();
         Fx.register();
         HitColor.register();
+        ItemScroller.register();
     }
 
     private static void save() {
