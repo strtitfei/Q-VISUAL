@@ -20,7 +20,7 @@ public class FirstPersonMixin {
             InteractionHand hand, float c, ItemStack stack, float d, PoseStack pose,
             SubmitNodeCollector collector, int light, CallbackInfo ci) {
         pose.pushPose();
-        CustomHand.apply(pose, hand);
+        CustomHand.apply(pose, hand, c);
     }
 
     @Inject(method = "submitArmWithItem", at = @At("RETURN"))
