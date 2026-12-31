@@ -8,6 +8,7 @@ import dev.qvisual.dynamicisland.IslandRenderer;
 import dev.qvisual.dynamicisland.Notifications;
 import dev.qvisual.gui.ChatEditor;
 import dev.qvisual.gui.QMenuScreen;
+import dev.qvisual.gui.QTitleScreen;
 import dev.qvisual.hud.HudEditorScreen;
 import dev.qvisual.hud.HudRenderer;
 import dev.qvisual.hud.Widget;
@@ -36,6 +37,7 @@ public final class QVisualClient implements ClientModInitializer {
         HitEffects.register();
         AutoRespawn.register();
         Profiles.register(island, hud);
+        QTitleScreen.register();
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, delta) -> {
