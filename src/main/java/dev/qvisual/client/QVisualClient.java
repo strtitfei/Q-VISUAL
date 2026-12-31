@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 public final class QVisualClient implements ClientModInitializer {
@@ -37,9 +38,13 @@ public final class QVisualClient implements ClientModInitializer {
         Profiles.register(island, hud);
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-                (graphics, delta) -> hud.render(graphics));
+                (graphics, delta) -> {
+                    if (!menuOpen()) hud.render(graphics);
+                });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "island"),
-                (graphics, delta) -> island.render(graphics));
+                (graphics, delta) -> {
+                    if (!menuOpen()) island.render(graphics);
+                });
 
         KeyMapping menu = key("Q VISUAL: меню", InputConstants.KEY_RSHIFT);
         KeyMapping editor = key("Q VISUAL: редактор HUD", InputConstants.KEY_RCONTROL);
@@ -50,6 +55,10 @@ public final class QVisualClient implements ClientModInitializer {
         });
 
         ChatEditor.register(island, hud);
+    }
+
+    private static boolean menuOpen() {
+        return Minecraft.getInstance().gui.screen() instanceof QMenuScreen;
     }
 
     private static KeyMapping key(String name, int code) {
