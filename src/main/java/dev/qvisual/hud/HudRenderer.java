@@ -26,6 +26,11 @@ public final class HudRenderer {
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
     private static final Identifier TTF = Identifier.fromNamespaceAndPath("qvisual", "font/inter.ttf");
 
+    // Матове скло: колір та максимальна щільність кожного шару.
+    private static final int GLASS = 0x596074, GLASS_ALPHA = 190;
+    private static final int RIM_ALPHA = 75, SHEEN_ALPHA = 14, GRAIN_ALPHA = 22;
+    private static final int MUTED = 0xD3D6E0;
+
     private record Row(ItemStack icon, String value) {}
 
     public final HudConfig config;
@@ -95,6 +100,11 @@ public final class HudRenderer {
         }
     }
 
+    private static int alpha(int max, int percent, int rgb) {
+        return (max * percent / 100 << 24) | rgb;
+    }
+
+    /** Малює матову панель і залишає матрицю в координатах віджета. */
     private void begin(GuiGraphicsExtractor g, Minecraft mc, Widget widget, HudConfig.Element e,
                        int w, int h) {
         int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight();
@@ -105,16 +115,37 @@ public final class HudRenderer {
 
         float gs = (float) mc.getWindow().getGuiScale();
         float p = gs * e.scale;
+        int pw = Math.round(w * p), ph = Math.round(h * p);
+        float radius = 9 * p;
+        int percent = e.background;
+
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(1f / gs, 1f / gs);
-        IslandRenderer.shape(g, Math.round(w * p), Math.round(h * p), 8 * p, 0,
-                (Math.round(e.background * 2.55f) << 24) | 0x0B0B0D, 0);
+        IslandRenderer.shape(g, pw, ph, radius, 0, alpha(GLASS_ALPHA, percent, GLASS), 0);
+        int top = Math.min(ph, Math.round(22 * p));
+        IslandRenderer.shape(g, pw, top, Math.min(radius, top / 2f), 0,
+                alpha(SHEEN_ALPHA, percent, 0xFFFFFF), 0);
+        IslandRenderer.shape(g, pw, ph, radius, Math.max(1, Math.round(p * 0.6f)), 0,
+                alpha(RIM_ALPHA, percent, 0xFFFFFF));
         g.pose().popMatrix();
 
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(e.scale, e.scale);
+        grain(g, w, h, percent);
+    }
+
+    /** Дрібна нерухома зернистість, що робить скло матовим. */
+    private static void grain(GuiGraphicsExtractor g, int w, int h, int percent) {
+        int color = alpha(GRAIN_ALPHA, percent, 0xFFFFFF);
+        for (int gy = 4; gy < h - 4; gy += 4) {
+            for (int gx = 4; gx < w - 4; gx += 8) {
+                int noise = (gx * 73856093) ^ (gy * 19349663);
+                int ox = gx + Math.floorMod(noise, 7), oy = gy + Math.floorMod(noise >> 5, 3);
+                if (ox < w - 4) g.fill(ox, oy, ox + 1, oy + 1, color);
+            }
+        }
     }
 
     private static int color(HudConfig.Element e, int rgb) {
@@ -134,7 +165,7 @@ public final class HudRenderer {
             h += row.icon.isEmpty() ? 12 : 17;
         }
         begin(g, mc, widget, e, w + 16, h);
-        g.text(mc.font, text(widget.label), 8, 6, color(e, 0x9A9CA3), false);
+        g.text(mc.font, text(widget.label), 8, 6, color(e, MUTED), false);
         int y = 17;
         for (int i = 0; i < rows.size(); i++) {
             ItemStack icon = rows.get(i).icon;
@@ -162,10 +193,10 @@ public final class HudRenderer {
             PlayerFaceExtractor.extractRenderState(g, player.getSkin(), 7, 6, 28);
         }
         g.text(mc.font, name, textX, 7, color(e, e.color), false);
-        g.text(mc.font, hp, textX, 19, color(e, 0x9A9CA3), false);
+        g.text(mc.font, hp, textX, 19, color(e, MUTED), false);
         float part = Math.max(0, Math.min(1, shown.getHealth() / shown.getMaxHealth()));
-        g.fill(textX, 31, w - 8, 34, color(e, 0x2A2A2E));
-        g.fill(textX, 31, textX + Math.round((w - 8 - textX) * part), 34, color(e, 0xB8BCC4));
+        g.fill(textX, 31, w - 8, 34, color(e, 0x2A2D38));
+        g.fill(textX, 31, textX + Math.round((w - 8 - textX) * part), 34, color(e, 0xF4F5FA));
         g.pose().popMatrix();
     }
 
