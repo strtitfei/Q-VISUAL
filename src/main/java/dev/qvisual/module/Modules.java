@@ -15,6 +15,7 @@ import dev.qvisual.module.visual.ParticleControl;
 import dev.qvisual.module.visual.TargetEsp;
 import dev.qvisual.module.visual.WorldCustomizer;
 import dev.qvisual.module.visual.WorldParticles;
+import dev.qvisual.module.visual.ZoomBright;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.LoggerFactory;
@@ -81,6 +82,7 @@ public final class Modules {
         add("HUD", "Module Status");
         ParticleControl.register();
         WorldCustomizer.register();
+        ZoomBright.register();
     }
 
     private static void save() {
