@@ -6,7 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Фон меню. Кольори: перші дві цифри після 0x це прозорість. */
 public final class MenuBackground {
-    private static final int GLASS = 0x8A2A3040;
+    private static final boolean BLUR = true;
+    private static final int GLASS = 0x702A3040;
     private static final int SIDEBAR = 0x22FFFFFF;
     private static final int SHEEN = 0x07FFFFFF;
     private static final int RIM = 0x55FFFFFF;
@@ -16,6 +17,8 @@ public final class MenuBackground {
     private MenuBackground() {}
 
     public static void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int side) {
+        // Розмиває все намальоване раніше: світ і HUD позаду меню.
+        if (BLUR) g.blurBeforeThisStratum();
         for (int i = 3; i >= 1; i--) {
             rim(g, x - i, y - i + 2, w + i * 2, h + i * 2, RADIUS + i, 1f, SHADOW);
         }
@@ -28,7 +31,6 @@ public final class MenuBackground {
         rim(g, x, y, w, h, RADIUS, 0.7f, RIM);
     }
 
-    /** Тонка заокруглена рамка без заливки. */
     private static void rim(GuiGraphicsExtractor g, int x, int y, int w, int h, float r,
                             float thickness, int color) {
         float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
