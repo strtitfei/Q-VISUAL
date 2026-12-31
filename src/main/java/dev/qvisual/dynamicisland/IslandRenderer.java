@@ -19,6 +19,10 @@ public final class IslandRenderer {
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("qvisual", "ui")));
     private static final Identifier TTF = Identifier.fromNamespaceAndPath("qvisual", "font/inter.ttf");
 
+    // Матове скло, таке саме, як у HUD.
+    private static final int GLASS = 0x596074, GLASS_ALPHA = 190;
+    private static final int RIM_ALPHA = 75, SHEEN_ALPHA = 14, GRAIN_ALPHA = 22;
+
     public final IslandConfig config;
     public Boolean preview;
     Notifications notifications;
@@ -97,25 +101,32 @@ public final class IslandRenderer {
         float p = gs * s;
         int pw = Math.round(w * p), ph = Math.round(h * p);
         float radius = Math.min(header / 2f * p, ph / 2f);
-        int line = Math.max(1, Math.round(p * 0.5f));
+        int rimWidth = Math.max(1, Math.round(p * 0.6f));
         float startX = (w - content) / 2f;
 
         g.pose().pushMatrix();
         g.pose().translate(boundsX, boundsY);
         g.pose().scale(1f / gs, 1f / gs);
         shadow(g, pw, ph, radius, Math.round(2 * p), argb(a.shadow, 0x000000));
-        shape(g, pw, ph, radius, line, argb(a.background, 0x0B0B0D), argb(a.border, 0x3A3A41));
-        shape(g, pw, ph, radius, line, argb(a.overlay, 0x8A8F99), 0);
+        shape(g, pw, ph, radius, 0, layer(GLASS_ALPHA, a.background, GLASS), 0);
+        int top = Math.min(ph, Math.round(header * p));
+        shape(g, pw, top, Math.min(radius, top / 2f), 0, layer(SHEEN_ALPHA, a.background, 0xFFFFFF), 0);
+        shape(g, pw, ph, radius, 0, argb(a.overlay, 0x8A8F99), 0);
+        // Повзунок "Рамка" може зробити кромку яскравішою за стандартну.
+        int rim = Math.max(RIM_ALPHA * a.background / 100, Math.round(a.border * 2.55f));
+        shape(g, pw, ph, radius, rimWidth, 0, (rim << 24) | 0xFFFFFF);
         if (config.showLogo) {
-            logo(g, startX * p, (header - 10) / 2f * p, p, argb(a.icon, 0x8B5CF6));
+            logo(g, startX * p, (header - 10) / 2f * p, p, argb(a.icon, 0xF4F5FA));
         }
         g.pose().popMatrix();
 
         g.pose().pushMatrix();
         g.pose().translate(boundsX, boundsY);
         g.pose().scale(s, s);
+        grain(g, w, h, a.background);
+
         int white = argb(a.text, 0xF4F5FA);
-        int grey = argb(a.text, 0x9A9CA3);
+        int grey = argb(a.text, 0xD3D6E0);
         int y = (header - 8) / 2;
         int x = Math.round(startX) + (config.showLogo ? 22 : 0);
 
@@ -143,7 +154,7 @@ public final class IslandRenderer {
                 g.item(notice.icon, 0, 0);
                 g.pose().popMatrix();
             }
-            g.text(mc.font, message, nx + iconW, header + 2, argb(a.text * fade, 0xD0D2D8), false);
+            g.text(mc.font, message, nx + iconW, header + 2, argb(a.text * fade, 0xF4F5FA), false);
         }
         g.pose().popMatrix();
     }
@@ -151,6 +162,22 @@ public final class IslandRenderer {
     private static int argb(float percent, int rgb) {
         int alpha = Math.max(0, Math.min(255, Math.round(percent * 2.55f)));
         return (alpha << 24) | rgb;
+    }
+
+    private static int layer(int max, int percent, int rgb) {
+        return (max * percent / 100 << 24) | rgb;
+    }
+
+    /** Дрібна нерухома зернистість. Відступ з боків, щоб не виходити за заокруглення. */
+    private static void grain(GuiGraphicsExtractor g, int w, int h, int percent) {
+        int color = layer(GRAIN_ALPHA, percent, 0xFFFFFF);
+        for (int gy = 4; gy < h - 4; gy += 4) {
+            for (int gx = 9; gx < w - 9; gx += 8) {
+                int noise = (gx * 73856093) ^ (gy * 19349663);
+                int ox = gx + Math.floorMod(noise, 7), oy = gy + Math.floorMod(noise >> 5, 3);
+                if (ox < w - 9) g.fill(ox, oy, ox + 1, oy + 1, color);
+            }
+        }
     }
 
     private static void logo(GuiGraphicsExtractor g, float ox, float oy, float p, int color) {
