@@ -28,7 +28,6 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public final class QMenuScreen extends Screen {
-    private static final int PANEL = 0x990B0B0D;
     private static final int CARD = 0x8018181B;
     private static final int ACTIVE = 0xB026262B;
 
@@ -125,14 +124,14 @@ public final class QMenuScreen extends Screen {
                     .map(s -> new Setting(s.label(), s.min(), s.max(), s.get(), s.set(), s.click()))
                     .toList()));
         }
-        entries.add(new Entry("Utility", "Auto Respawn", () -> v.autoRespawn,
+        entries.add(new Entry("Player", "Auto Respawn", () -> v.autoRespawn,
                 () -> v.autoRespawn = !v.autoRespawn, List.of()));
         entries.add(new Entry("Combat", "Hit Sound", () -> v.hitSound, () -> v.hitSound = !v.hitSound,
                 List.of(
                         slider("Гучність", 0, 100, () -> v.soundVolume, n -> v.soundVolume = n),
                         button(() -> "Звук: " + HitEffects.SOUND_NAMES[Math.floorMod(v.soundType, 3)],
                                 () -> v.soundType = Math.floorMod(v.soundType + 1, 3)))));
-        entries.add(new Entry("Visuals", "Hit Bubble", () -> v.hitBubble, () -> v.hitBubble = !v.hitBubble,
+        entries.add(new Entry("Combat", "Hit Bubble", () -> v.hitBubble, () -> v.hitBubble = !v.hitBubble,
                 List.of(
                         slider("Кількість", 8, 40, () -> v.bubbleCount, n -> v.bubbleCount = n),
                         button(() -> "Вид: " + HitEffects.BUBBLE_NAMES[Math.floorMod(v.bubbleType, 3)],
@@ -159,6 +158,17 @@ public final class QMenuScreen extends Screen {
                                         Math.floorMod(v.trailType, Visuals.TRAIL_NAMES.length)],
                                 () -> v.trailType = Math.floorMod(v.trailType + 1,
                                         Visuals.TRAIL_NAMES.length)))));
+    }
+
+    private static String categoryOf(Entry e) {
+        return switch (e.name) {
+            case "Target ESP", "Hit Sound", "Hit Bubble", "Hit Color", "Particles",
+                 "FX Вибух удару" -> "Combat";
+            case "Totem Tracker", "Pickup Logger", "Module Status" -> "HUD";
+            case "Lock Slot", "Item Scroller", "Predictions" -> "Utility";
+            case "Auto Respawn", "Custom Hand", "Streamer Mode" -> "Player";
+            default -> e.category;
+        };
     }
 
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
@@ -230,7 +240,7 @@ public final class QMenuScreen extends Screen {
         List<Line> lines = new ArrayList<>();
         int y = top() - scroll;
         for (Entry e : entries) {
-            boolean shown = query.isEmpty() ? e.category.equals(category)
+            boolean shown = query.isEmpty() ? categoryOf(e).equals(category)
                     : e.name.toLowerCase().contains(query);
             if (!shown) continue;
             lines.add(new Line(e, null, y, ROW - 3));
@@ -252,25 +262,25 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        // Без розмиття, щоб гру було видно крізь меню.
+        // Світ навколо лишається чітким.
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        round(g, px, py, pw, ph, 14, PANEL);
+        MenuBackground.draw(g, px, py, pw, ph, SIDE);
         g.text(font, text("Q VISUAL"), px + 16, py + 16, 0xFFF4F5FA, false);
         for (int i = 0; i < CATEGORIES.length; i++) {
             int y = py + 44 + i * TAB;
             if (y + 22 > py + ph) break;
             boolean active = query.isEmpty() && CATEGORIES[i].equals(category);
             if (active) round(g, px + 8, y, SIDE - 16, 22, 8, ACTIVE);
-            g.text(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFA0A2AA, false);
+            g.text(font, text(CATEGORIES[i]), px + 18, y + 7, active ? 0xFFF4F5FA : 0xFFC6C9D4, false);
         }
         round(g, listX(), py + 9, listW(), 24, 8, CARD);
 
         List<Line> lines = lines();
         if (lines.isEmpty()) {
-            g.text(font, text("Ще немає модулів"), listX() + 10, top() + 10, 0xFFA0A2AA, false);
+            g.text(font, text("Ще немає модулів"), listX() + 10, top() + 10, 0xFFC6C9D4, false);
         }
         g.enableScissor(listX(), top(), listX() + listW(), bottom());
         for (Line line : lines) {
