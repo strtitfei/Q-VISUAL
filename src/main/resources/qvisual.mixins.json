@@ -10,7 +10,8 @@
     "FogColorMixin",
     "SkyColorMixin",
     "CameraMixin",
-    "OptionInstanceAccessor"
+    "OptionInstanceAccessor",
+    "LoadingOverlayMixin"
   ],
   "injectors": {
     "defaultRequire": 1
