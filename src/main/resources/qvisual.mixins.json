@@ -8,7 +8,9 @@
     "OverlayTextureMixin",
     "ClockInstanceMixin",
     "FogColorMixin",
-    "SkyColorMixin"
+    "SkyColorMixin",
+    "CameraMixin",
+    "OptionInstanceAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
