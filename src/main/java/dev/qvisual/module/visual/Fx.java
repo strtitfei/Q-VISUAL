@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Random;
 
 public final class Fx {
-    private static final String BOOM = "FX Вибух удару", TRAIL = "FX Слід", WORLD = "FX Вогники";
-    private static final String[] COLOR_NAMES = {"фіолетовий", "синій", "золотий", "червоний", "білий"};
+    private static final String BOOM = "FX Вибух удару";
+    public static final String[] COLOR_NAMES = {"фіолетовий", "синій", "золотий", "червоний", "білий"};
     private static final int[] COLORS = {0x8B5CF6, 0x38BDF8, 0xFBBF24, 0xF43F5E, 0xF4F5FA};
 
     private static final class Spark {
@@ -44,10 +44,6 @@ public final class Fx {
                 Modules.slider("fx.boom.count", "Іскри", 10, 80, 40),
                 Modules.slider("fx.boom.size", "Сила %", 30, 250, 100),
                 Modules.choice("fx.boom.color", "Колір", COLOR_NAMES));
-        Modules.add("Visuals", TRAIL, Modules.choice("fx.trail.color", "Колір", COLOR_NAMES));
-        Modules.add("Visuals", WORLD,
-                Modules.slider("fx.world.count", "Кількість", 1, 8, 3),
-                Modules.choice("fx.world.color", "Колір", COLOR_NAMES));
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             long now = System.currentTimeMillis();
@@ -72,8 +68,8 @@ public final class Fx {
         });
     }
 
-    private static int color(String key) {
-        return COLORS[Math.floorMod(Modules.get(key, 0), COLORS.length)];
+    private static int color(int index) {
+        return COLORS[Math.floorMod(index, COLORS.length)];
     }
 
     private static Vec3 random(double scale) {
@@ -94,7 +90,7 @@ public final class Fx {
     }
 
     private static void explode(Vec3 pos) {
-        int color = color("fx.boom.color");
+        int color = color(Modules.get("fx.boom.color", 0));
         double power = Modules.get("fx.boom.size", 100) / 100.0;
         for (int i = 0; i < Modules.get("fx.boom.count", 40); i++) {
             Vec3 direction = random(1).normalize().scale((2 + RANDOM.nextDouble() * 3) * power);
@@ -114,21 +110,27 @@ public final class Fx {
             return;
         }
         if (mc.isPaused()) return;
+        var data = Visuals.data();
         Vec3 now = new Vec3(player.getX(), player.getY() + 0.15, player.getZ());
-        if (Modules.enabled(TRAIL) && previous != null && !player.isInvisible()) {
+
+        if (data.trails && previous != null && !player.isInvisible() && !player.isSpectator()) {
             double moved = now.distanceTo(previous);
             if (moved > 0.05 && moved < 5) {
-                for (int i = 0; i < 4; i++) {
-                    spark(previous.lerp(now, i / 4.0), Vec3.ZERO, 0, 0.12f, 0.7f, color("fx.trail.color"));
+                int count = Math.max(1, Math.min(6, data.trailCount)) * 2;
+                for (int i = 0; i < count; i++) {
+                    spark(previous.lerp(now, i / (double) count), Vec3.ZERO, 0, 0.11f, 0.7f,
+                            color(data.trailType));
                 }
             }
         }
         previous = now;
-        if (Modules.enabled(WORLD)) {
-            for (int i = 0; i < Modules.get("fx.world.count", 3); i++) {
+
+        if (Modules.enabled("World Particles")) {
+            int color = color(Modules.get("wp.type", 0));
+            for (int i = 0; i < Modules.get("wp.count", 3); i++) {
                 Vec3 offset = new Vec3((RANDOM.nextDouble() - 0.5) * 20,
                         RANDOM.nextDouble() * 6, (RANDOM.nextDouble() - 0.5) * 20);
-                spark(now.add(offset), random(0.6), -0.1, 0.05f, 2.5f, color("fx.world.color"));
+                spark(now.add(offset), random(0.6), -0.1, 0.05f, 2.5f, color);
             }
         }
     }
@@ -157,7 +159,6 @@ public final class Fx {
             Vec3 right = center.cross(new Vec3(0, 1, 0)).normalize();
             Vec3 up = right.cross(center).normalize();
             float fade = 1 - s.age / s.life;
-            // Яскраве ядро і м'яке світіння навколо.
             diamond(pose, buffer, center, right.scale(s.size), up.scale(s.size), alpha(s.color, fade));
             diamond(pose, buffer, center, right.scale(s.size * 2.5), up.scale(s.size * 2.5),
                     alpha(s.color, fade * 0.25f));
@@ -183,7 +184,6 @@ public final class Fx {
         quad(pose, buffer, color, c.add(right), c.add(up), c.subtract(right), c.subtract(up));
     }
 
-    /** Чотирикутник з обох боків, щоб його було видно з будь-якого напрямку. */
     private static void quad(PoseStack.Pose pose, VertexConsumer buffer, int color,
                              Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
         for (Vec3 v : new Vec3[]{a, b, c, d, d, c, b, a}) {
