@@ -55,7 +55,7 @@ public final class QMenuScreen extends Screen {
             {"білий", "сріблястий", "фіолетовий", "синій", "зелений", "червоний"};
 
     private static final int WHITE = 0xFFF1F2F8, GREY = 0xFF9A9CB4;
-    private static final int SIDE = 104, HEAD = 36, CARD_H = 25;
+    private static final int SIDE = 104, HEAD = 36, CARD_H = 25, PANEL_W = 184;
 
     private static final Map<String, String[]> WORDS = new HashMap<>();
     private static final Map<Long, Identifier> CORNERS = new HashMap<>();
@@ -132,7 +132,7 @@ public final class QMenuScreen extends Screen {
 
     private record Card(Entry entry, int x, int y, int w) {}
 
-    private record Row(Setting setting, int y, int h) {}
+    private record Row(Setting setting, int x, int y, int h) {}
 
     private static Boolean hasFont;
 
@@ -140,9 +140,17 @@ public final class QMenuScreen extends Screen {
     private final Entry preferences;
     private final IslandRenderer island;
     private final HudRenderer hud;
+    private final Map<Object, Float> knobs = new HashMap<>();
     private String category = "All", query = "";
-    private Entry open;
-    private int scroll, panelScroll, px, py, pw, ph, sw;
+    private Entry open, drawn;
+    private EditBox search;
+    private int px, py, pw, ph;
+
+    // Анімації.
+    private long lastFrame = System.nanoTime();
+    private float openTime, panelTime, tabAge, panelAge, indicator, arrowTurn;
+    private float scroll, shownScroll, panelScroll, shownPanelScroll;
+    private boolean closing;
 
     private Entry pressedCard;
     private Setting pressedSetting, sliding;
@@ -289,7 +297,7 @@ public final class QMenuScreen extends Screen {
 
     private static int[] theme() {
         return THEMES[pick("menu.theme", THEMES.length)];
-    }
+        }
 
     public static Component text(String value) {
         if (hasFont == null) {
@@ -299,7 +307,6 @@ public final class QMenuScreen extends Screen {
         return Component.literal(value).withStyle(hasFont ? INTER : Style.EMPTY);
     }
 
-    /** Згладжене коло потрібного кольору: з нього беруться чотири кути. */
     private static Identifier corner(int radius, int color) {
         long key = ((long) radius << 32) | (color & 0xFFFFFFFFL);
         Identifier id = CORNERS.get(key);
@@ -323,7 +330,6 @@ public final class QMenuScreen extends Screen {
         return id;
     }
 
-    /** Гладкий заокруглений прямокутник: 3 заливки і 4 кути. */
     public static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, float r, int color) {
         if ((color >>> 24) == 0 || w <= 0 || h <= 0) return;
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale() * zoom;
@@ -364,14 +370,78 @@ public final class QMenuScreen extends Screen {
         return value + "…";
     }
 
+    // ---------- Анімації та розміщення ----------
+
+    private static float clamp(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    /** Швидкий старт і м'яке завершення. */
+    private static float ease(float t) {
+        float inv = 1f - clamp(t);
+        return 1f - inv * inv * inv;
+    }
+
+    private static float approach(float current, float target, float dt, float speed) {
+        float next = current + (target - current) * (1f - (float) Math.exp(-dt * speed));
+        return Math.abs(target - next) < 0.01f ? target : next;
+    }
+
+    private int tabIndex() {
+        for (int i = 0; i < MenuCategories.IDS.length; i++) {
+            if (MenuCategories.IDS[i].equals(category)) return i;
+        }
+        return 0;
+    }
+
+    private void animate() {
+        long now = System.nanoTime();
+        float dt = Math.min(0.05f, (now - lastFrame) / 1e9f);
+        lastFrame = now;
+
+        openTime = closing ? Math.max(0f, openTime - dt / 0.14f) : Math.min(1f, openTime + dt / 0.24f);
+        panelTime = open != null ? Math.min(1f, panelTime + dt / 0.22f) : Math.max(0f, panelTime - dt / 0.18f);
+        if (open == null && panelTime == 0f) drawn = null;
+        tabAge += dt;
+        panelAge += dt;
+        indicator = approach(indicator, tabIndex() * 24, dt, 18);
+        arrowTurn = approach(arrowTurn, open != null ? 1f : 0f, dt, 16);
+        shownScroll = approach(shownScroll, scroll, dt, scrolling ? 30 : 16);
+        shownPanelScroll = approach(shownPanelScroll, panelScroll, dt, scrolling ? 30 : 16);
+
+        for (Entry e : entries) knob(e, e.on.getAsBoolean(), dt);
+        if (drawn != null) {
+            for (Setting s : drawn.settings) {
+                if (s.state != null) knob(s, s.state.getAsBoolean(), dt);
+            }
+        }
+    }
+
+    private void knob(Object key, boolean on, float dt) {
+        float target = on ? 1f : 0f;
+        knobs.put(key, approach(knobs.getOrDefault(key, target), target, dt, 18));
+    }
+
+    private int wideWidth() {
+        return Math.min(590, Math.round(width / SCALE) - 12);
+    }
+
+    private int narrowWidth() {
+        return Math.min(590, Math.round(width / SCALE) - 18 - PANEL_W);
+    }
+
     private void layout() {
         int vw = Math.round(width / SCALE), vh = Math.round(height / SCALE);
+        float t = ease(panelTime);
         ph = Math.min(310, vh - 12);
-        sw = open == null ? 0 : 184;
-        int extra = open == null ? 0 : sw + 6;
-        pw = Math.min(590, vw - 12 - extra);
-        px = (vw - pw - extra) / 2;
+        pw = Math.round(wideWidth() + (narrowWidth() - wideWidth()) * t);
+        px = (vw - pw - Math.round((PANEL_W + 6) * t)) / 2;
         py = (vh - ph) / 2;
+        if (search != null) {
+            search.setX(px + SIDE + 100);
+            search.setY(py + 14);
+            search.setWidth(searchWidth() - 16);
+        }
     }
 
     private int searchWidth() {
@@ -380,42 +450,59 @@ public final class QMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        layout();
-        EditBox search = new EditBox(font, px + SIDE + 100, py + 14, searchWidth() - 16, 12,
-                Component.literal("search"));
+        search = new EditBox(font, 0, 0, 100, 12, Component.literal("search"));
         search.setBordered(false);
         search.setHint(text(tr("Пошук модулів...")));
         search.setValue(query);
         search.setResponder(value -> {
             query = value.toLowerCase();
-            scroll = 0;
+            scroll = shownScroll = 0;
+            tabAge = 0;
         });
         addRenderableWidget(search);
+        layout();
     }
 
     private void openPanel(Entry entry) {
         open = open == entry ? null : entry;
-        panelScroll = 0;
-        rebuildWidgets();
+        if (open != null) {
+            drawn = open;
+            panelScroll = shownPanelScroll = 0;
+            panelAge = 0;
+        }
     }
 
     private int top() { return py + HEAD; }
     private int bottom() { return py + ph - 7; }
-    private int panelX() { return px + pw + 6; }
+
+    private int panelX() {
+        return px + pw + 6 - Math.round((1f - ease(panelTime)) * (PANEL_W + 6));
+    }
+
+    private boolean matches(Entry e) {
+        return query.isEmpty()
+                ? category.equals("All") || MenuCategories.of(e.name, e.category).equals(category)
+                : e.name.toLowerCase().contains(query) || tr(e.name).toLowerCase().contains(query);
+    }
+
+    private int columns() {
+        int base = open != null ? narrowWidth() : wideWidth();
+        return Math.max(1, Math.min(3, (base - SIDE - 14) / 136));
+    }
 
     private List<Card> cards() {
         int gridX = px + SIDE + 7, gridW = pw - SIDE - 14;
-        int cols = Math.max(1, Math.min(3, gridW / 136));
+        int cols = columns();
         int w = (gridW - (cols - 1) * 5) / cols;
         List<Card> cards = new ArrayList<>();
         int i = 0;
         for (Entry e : entries) {
-            boolean shown = query.isEmpty()
-                    ? category.equals("All") || MenuCategories.of(e.name, e.category).equals(category)
-                    : e.name.toLowerCase().contains(query) || tr(e.name).toLowerCase().contains(query);
-            if (!shown) continue;
-            cards.add(new Card(e, gridX + (i % cols) * (w + 5),
-                    top() + (i / cols) * (CARD_H + 5) - scroll, w));
+            if (!matches(e)) continue;
+            // Картки з'їжджаються по черзі.
+            float appear = ease((tabAge - Math.min(i, 14) * 0.02f) / 0.25f);
+            int slide = Math.round((1f - appear) * 40);
+            cards.add(new Card(e, gridX + (i % cols) * (w + 5) + slide,
+                    top() + (i / cols) * (CARD_H + 5) - Math.round(shownScroll), w));
             i++;
         }
         return cards;
@@ -423,25 +510,35 @@ public final class QMenuScreen extends Screen {
 
     private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
-        if (open == null) return rows;
-        int y = top() - panelScroll;
-        for (Setting s : open.settings) {
+        if (drawn == null) return rows;
+        int y = top() - Math.round(shownPanelScroll);
+        int i = 0;
+        for (Setting s : drawn.settings) {
             int h = s.set != null ? 31 : 23;
-            rows.add(new Row(s, y, h));
+            float appear = ease((panelAge - 0.06f - Math.min(i++, 12) * 0.025f) / 0.22f);
+            rows.add(new Row(s, panelX() + 6 + Math.round((1f - appear) * 30), y, h));
             y += h + 4;
         }
         return rows;
     }
 
     private void clampScroll() {
-        List<Card> cards = cards();
-        int last = cards.isEmpty() ? 0 : cards.get(cards.size() - 1).y + scroll + CARD_H - top();
-        scroll = Math.max(0, Math.min(scroll, last - (bottom() - top())));
-        List<Row> rows = rows();
-        int end = rows.isEmpty() ? 0
-                : rows.get(rows.size() - 1).y + panelScroll + rows.get(rows.size() - 1).h - top();
-        panelScroll = Math.max(0, Math.min(panelScroll, end - (bottom() - top())));
+        int count = 0;
+        for (Entry e : entries) {
+            if (matches(e)) count++;
+        }
+        int cols = columns();
+        int content = (count + cols - 1) / cols * (CARD_H + 5) - 5;
+        scroll = Math.max(0, Math.min(scroll, content - (bottom() - top())));
+
+        int panel = 0;
+        if (drawn != null) {
+            for (Setting s : drawn.settings) panel += (s.set != null ? 31 : 23) + 4;
+        }
+        panelScroll = Math.max(0, Math.min(panelScroll, panel - 4 - (bottom() - top())));
     }
+
+    // ---------- Малювання ----------
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
@@ -450,9 +547,20 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        animate();
+        layout();
+        if (closing && openTime <= 0f) return;
+
+        float e = ease(openTime);
+        float grow = 0.84f + 0.16f * e;
+        float cx = width / SCALE / 2f, cy = height / SCALE / 2f;
+
         zoom = SCALE;
         g.pose().pushMatrix();
         g.pose().scale(SCALE, SCALE);
+        g.pose().translate(cx, cy + (1f - e) * 26);
+        g.pose().scale(grow, grow);
+        g.pose().translate(-cx, -cy);
         draw(g);
         super.extractRenderState(g, Math.round(mouseX / SCALE), Math.round(mouseY / SCALE), delta);
         g.pose().popMatrix();
@@ -463,6 +571,17 @@ public final class QMenuScreen extends Screen {
         int[] t = theme();
         int accent = accent();
 
+        // Панель малюється першою, щоб виїжджати з-під головного вікна.
+        if (drawn != null && panelTime > 0f) {
+            int x = panelX();
+            round(g, x, py, PANEL_W, ph, 13, t[0]);
+            write(g, fit(tr(drawn.name), PANEL_W - 20), x + 10, py + 14, accent);
+            g.enableScissor(x, top(), x + PANEL_W, bottom());
+            for (Row row : rows()) drawRow(g, row, t, accent);
+            g.disableScissor();
+            g.nextStratum();
+        }
+
         round(g, px, py, pw, ph, 13, t[1]);
         round(g, px + SIDE, py, pw - SIDE, ph, 13, t[0]);
         g.fill(px + SIDE, py, px + SIDE + 13, py + ph, t[0]);
@@ -472,13 +591,13 @@ public final class QMenuScreen extends Screen {
         write(g, "Q VISUAL", px + 30, py + 14, WHITE);
         write(g, tr("Категорії"), px + 11, py + 36, GREY);
 
+        if (query.isEmpty()) round(g, px + 6, py + 48 + Math.round(indicator), SIDE - 12, 21, 7, t[3]);
         for (int i = 0; i < MenuCategories.IDS.length; i++) {
             int y = py + 48 + i * 24;
             boolean active = query.isEmpty() && MenuCategories.IDS[i].equals(category);
-            if (active) round(g, px + 6, y, SIDE - 12, 21, 7, t[3]);
             round(g, px + 14, y + 7, 7, 7, 3.5f, MenuCategories.DOTS[i]);
             write(g, tr(MenuCategories.TITLES[i]), px + 27, y + 7, active ? WHITE : GREY);
-        }
+            }
 
         var mc = Minecraft.getInstance();
         if (mc.player != null && ph >= 245) {
@@ -487,11 +606,8 @@ public final class QMenuScreen extends Screen {
             write(g, fit(name, SIDE - 38), px + 31, py + ph - 20, WHITE);
         }
 
-        String title = "";
-        for (int i = 0; i < MenuCategories.IDS.length; i++) {
-            if (MenuCategories.IDS[i].equals(category)) title = tr(MenuCategories.TITLES[i]);
-        }
-        write(g, fit(title, 80), px + SIDE + 10, py + 14, accent);
+        int titleShift = Math.round((1f - ease(tabAge / 0.22f)) * 10);
+        write(g, fit(tr(MenuCategories.TITLES[tabIndex()]), 80), px + SIDE + 10, py + 14 + titleShift, accent);
         round(g, px + SIDE + 92, py + 8, searchWidth(), 21, 7, t[2]);
 
         int right = px + pw;
@@ -512,38 +628,37 @@ public final class QMenuScreen extends Screen {
             round(g, card.x, card.y, card.w, CARD_H, 7, e == open ? t[3] : t[2]);
             write(g, fit(tr(e.name), card.w - 55), card.x + 9, card.y + 9, on ? WHITE : GREY);
             if (!e.settings.isEmpty()) {
-                arrow(g, card.x + card.w - 39, card.y + 12, e == open, e == open ? accent : GREY);
+                float turn = e == drawn ? arrowTurn : 0f;
+                arrow(g, card.x + card.w - 39, card.y + 12, turn, e == open ? accent : GREY);
             }
-            toggle(g, card.x + card.w - 28, card.y + 7, on);
+            toggle(g, card.x + card.w - 28, card.y + 7, e);
         }
         g.disableScissor();
-
-        if (open != null) {
-            round(g, panelX(), py, sw, ph, 13, t[0]);
-            write(g, fit(tr(open.name), sw - 20), panelX() + 10, py + 14, accent);
-            g.enableScissor(panelX(), top(), panelX() + sw, bottom());
-            for (Row row : rows()) drawRow(g, row, t, accent);
-            g.disableScissor();
-        }
     }
 
-    private void arrow(GuiGraphicsExtractor g, int x, int y, boolean opened, int color) {
+    /** turn 0 означає стрілку вниз, 1 вправо, у бік панелі. */
+    private void arrow(GuiGraphicsExtractor g, int x, int y, float turn, int color) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
-        if (!opened) g.pose().rotate((float) (Math.PI / 2));
+        g.pose().rotate((float) (Math.PI / 2) * (1f - turn));
         write(g, "›", -widthOf("›") / 2, -5, color);
         g.pose().popMatrix();
     }
 
-    private void toggle(GuiGraphicsExtractor g, int x, int y, boolean on) {
-        round(g, x, y, 21, 11, 5.5f, on ? accent() : 0xFF464661);
-        round(g, x + (on ? 12 : 2), y + 2, 7, 7, 3.5f, on ? 0xFFFFFFFF : 0xFFB4B6CC);
+    private void toggle(GuiGraphicsExtractor g, int x, int y, Object key) {
+        float pos = knobs.getOrDefault(key, 0f);
+        boolean lit = pos > 0.5f;
+        round(g, x, y, 21, 11, 5.5f, lit ? accent() : 0xFF464661);
+        g.pose().pushMatrix();
+        g.pose().translate(pos * 10, 0);
+        round(g, x + 2, y + 2, 7, 7, 3.5f, lit ? 0xFFFFFFFF : 0xFFB4B6CC);
+        g.pose().popMatrix();
     }
 
     private void drawRow(GuiGraphicsExtractor g, Row row, int[] t, int accent) {
         if (row.y + row.h < top() || row.y > bottom()) return;
         Setting s = row.setting;
-        int x = panelX() + 6, y = row.y, w = sw - 12;
+        int x = row.x, y = row.y, w = PANEL_W - 12;
         round(g, x, y, w, row.h, 7, t[2]);
 
         String label = s.label.get();
@@ -554,18 +669,20 @@ public final class QMenuScreen extends Screen {
         if (!value.isEmpty()) write(g, value, x + w - 8 - widthOf(value), y + 8, accent);
 
         if (s.state != null) {
-            toggle(g, x + w - 28, y + 6, s.state.getAsBoolean());
+            toggle(g, x + w - 28, y + 6, s);
         } else if (s.set != null) {
             float part = (s.get.getAsInt() - s.min) / (float) (s.max - s.min);
-            int fill = Math.round((w - 16) * Math.max(0, Math.min(1, part)));
+            int fill = Math.round((w - 16) * clamp(part));
             round(g, x + 8, y + 22, w - 16, 3, 1.5f, 0xFF464661);
             if (fill > 0) round(g, x + 8, y + 22, fill, 3, 1.5f, accent);
             round(g, x + 5 + fill, y + 20, 7, 7, 3.5f, 0xFFFFFFFF);
         }
     }
 
+    // ---------- Керування ----------
+
     private void slide(double mx) {
-        double part = Math.max(0, Math.min(1, (mx - panelX() - 14) / (sw - 28)));
+        double part = Math.max(0, Math.min(1, (mx - panelX() - 14) / (PANEL_W - 28)));
         sliding.set.accept((int) Math.round(sliding.min + part * (sliding.max - sliding.min)));
     }
 
@@ -586,6 +703,7 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent raw, boolean doubleClick) {
+        if (closing) return true;
         MouseButtonEvent event = scaled(raw);
         pressedCard = null;
         pressedSetting = null;
@@ -603,7 +721,8 @@ public final class QMenuScreen extends Screen {
         }
         if (in(mx, my, right - 54, py + 8, 24, 21)) {
             Modules.set("menu.lang", (pick("menu.lang", 3) + 1) % 3);
-            rebuildWidgets();
+            search.setHint(text(tr("Пошук модулів...")));
+            tabAge = 0;
             return true;
         }
         if (in(mx, my, right - 80, py + 8, 22, 21)) {
@@ -612,15 +731,15 @@ public final class QMenuScreen extends Screen {
         }
         for (int i = 0; i < MenuCategories.IDS.length; i++) {
             if (in(mx, my, px + 6, py + 48 + i * 24, SIDE - 12, 21)) {
+                search.setValue("");
                 category = MenuCategories.IDS[i];
-                query = "";
-                scroll = 0;
+                scroll = shownScroll = 0;
+                tabAge = 0;
                 open = null;
-                rebuildWidgets();
                 return true;
             }
         }
-        inPanel = open != null && in(mx, my, panelX(), top(), sw, bottom() - top());
+        inPanel = open != null && in(mx, my, panelX(), top(), PANEL_W, bottom() - top());
         if (inPanel) {
             for (Row row : rows()) {
                 if (my >= row.y && my < row.y + row.h) pressedSetting = row.setting;
@@ -649,7 +768,7 @@ public final class QMenuScreen extends Screen {
         }
         if (scrolling || Math.abs(event.y() - pressY) > 4) {
             scrolling = true;
-            int step = (int) Math.round(dy / SCALE);
+            float step = (float) (dy / SCALE);
             if (inPanel) panelScroll -= step;
             else scroll -= step;
             clampScroll();
@@ -673,6 +792,7 @@ public final class QMenuScreen extends Screen {
         }
         pressedCard = null;
         pressedSetting = null;
+        scrolling = false;
         return super.mouseReleased(scaled(raw));
     }
 
@@ -693,8 +813,8 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-        if (open != null && mx / SCALE >= panelX()) panelScroll -= (int) Math.round(dy * 20);
-        else scroll -= (int) Math.round(dy * 20);
+        if (open != null && mx / SCALE >= panelX()) panelScroll -= (float) (dy * 30);
+        else scroll -= (float) (dy * 30);
         clampScroll();
         return true;
     }
@@ -706,6 +826,17 @@ public final class QMenuScreen extends Screen {
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    /** Спершу анімація закриття, сам екран закриється в tick(). */
+    @Override
+    public void onClose() {
+        closing = true;
+    }
+
+    @Override
+    public void tick() {
+        if (closing && openTime <= 0f) super.onClose();
     }
 
     @Override
