@@ -54,13 +54,6 @@ public final class QMenuScreen extends Screen {
     private static final String[] COLOR_NAMES =
             {"білий", "сріблястий", "фіолетовий", "синій", "зелений", "червоний"};
 
-    private static final String[] CATEGORIES =
-            {"All", "HUD", "Visuals", "Utility", "Combat", "Player", "Settings"};
-    private static final String[] TITLES =
-            {"Все", "HUD", "Візуали", "Утиліти", "Бій", "Гравець", "Конфіги"};
-    private static final int[] DOTS =
-            {0xFFF4F5FA, 0xFF38BDF8, 0xFFC084FC, 0xFF34D399, 0xFFF87171, 0xFFFBBF24, 0xFF9CA3AF};
-
     private static final int WHITE = 0xFFF1F2F8, GREY = 0xFF9A9CB4;
     private static final int SIDE = 104, HEAD = 36, CARD_H = 25;
 
@@ -73,10 +66,10 @@ public final class QMenuScreen extends Screen {
         word("Візуали", "Visuals", "Визуалы");
         word("Утиліти", "Utility", "Утилиты");
         word("Бій", "Combat", "Бой");
-        word("Гравець", "Player", "Игрок");
         word("Конфіги", "Configs", "Конфиги");
         word("Категорії", "Categories", "Категории");
         word("Пошук модулів...", "Search modules...", "Поиск модулей...");
+        word("Ще немає модулів", "No modules yet", "Пока нет модулей");
         word("Налаштування", "Settings", "Настройки");
         word("Приціл", "Crosshair", "Прицел");
         word("Підсвітка блоків", "Block Overlay", "Обводка блока");
@@ -226,7 +219,7 @@ public final class QMenuScreen extends Screen {
                     .map(s -> new Setting(s.label(), s.min(), s.max(), s.get(), s.set(), s.click(), null))
                     .toList()));
         }
-        entries.add(new Entry("Player", "Auto Respawn", () -> v.autoRespawn,
+        entries.add(new Entry("Utility", "Auto Respawn", () -> v.autoRespawn,
                 () -> v.autoRespawn = !v.autoRespawn, List.of()));
         entries.add(new Entry("Combat", "Hit Sound", () -> v.hitSound, () -> v.hitSound = !v.hitSound,
                 List.of(
@@ -262,17 +255,6 @@ public final class QMenuScreen extends Screen {
                                         Visuals.TRAIL_NAMES.length)))));
     }
 
-    private static String categoryOf(Entry e) {
-        return switch (e.name) {
-            case "Target ESP", "Hit Sound", "Hit Bubble", "Hit Color", "Particles",
-                 "FX Вибух удару" -> "Combat";
-            case "Totem Tracker", "Pickup Logger", "Module Status" -> "HUD";
-            case "Lock Slot", "Item Scroller", "Predictions" -> "Utility";
-            case "Auto Respawn", "Custom Hand", "Streamer Mode" -> "Player";
-            default -> e.category;
-        };
-    }
-
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
         return new Setting(() -> name + "  " + get.getAsInt(), min, max, get, set, null, null);
     }
@@ -303,7 +285,7 @@ public final class QMenuScreen extends Screen {
 
     private static int accent() {
         return ACCENTS[pick("menu.accent", ACCENTS.length)];
-        }
+    }
 
     private static int[] theme() {
         return THEMES[pick("menu.theme", THEMES.length)];
@@ -429,7 +411,7 @@ public final class QMenuScreen extends Screen {
         int i = 0;
         for (Entry e : entries) {
             boolean shown = query.isEmpty()
-                    ? category.equals("All") || categoryOf(e).equals(category)
+                    ? category.equals("All") || MenuCategories.of(e.name, e.category).equals(category)
                     : e.name.toLowerCase().contains(query) || tr(e.name).toLowerCase().contains(query);
             if (!shown) continue;
             cards.add(new Card(e, gridX + (i % cols) * (w + 5),
@@ -490,12 +472,12 @@ public final class QMenuScreen extends Screen {
         write(g, "Q VISUAL", px + 30, py + 14, WHITE);
         write(g, tr("Категорії"), px + 11, py + 36, GREY);
 
-        for (int i = 0; i < CATEGORIES.length; i++) {
+        for (int i = 0; i < MenuCategories.IDS.length; i++) {
             int y = py + 48 + i * 24;
-            boolean active = query.isEmpty() && CATEGORIES[i].equals(category);
+            boolean active = query.isEmpty() && MenuCategories.IDS[i].equals(category);
             if (active) round(g, px + 6, y, SIDE - 12, 21, 7, t[3]);
-            round(g, px + 14, y + 7, 7, 7, 3.5f, DOTS[i]);
-            write(g, tr(TITLES[i]), px + 27, y + 7, active ? WHITE : GREY);
+            round(g, px + 14, y + 7, 7, 7, 3.5f, MenuCategories.DOTS[i]);
+            write(g, tr(MenuCategories.TITLES[i]), px + 27, y + 7, active ? WHITE : GREY);
         }
 
         var mc = Minecraft.getInstance();
@@ -506,8 +488,8 @@ public final class QMenuScreen extends Screen {
         }
 
         String title = "";
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            if (CATEGORIES[i].equals(category)) title = tr(TITLES[i]);
+        for (int i = 0; i < MenuCategories.IDS.length; i++) {
+            if (MenuCategories.IDS[i].equals(category)) title = tr(MenuCategories.TITLES[i]);
         }
         write(g, fit(title, 80), px + SIDE + 10, py + 14, accent);
         round(g, px + SIDE + 92, py + 8, searchWidth(), 21, 7, t[2]);
@@ -521,7 +503,9 @@ public final class QMenuScreen extends Screen {
         write(g, "×", right - 20, py + 14, WHITE);
 
         g.enableScissor(px + SIDE, top(), px + pw, bottom());
-        for (Card card : cards()) {
+        List<Card> cards = cards();
+        if (cards.isEmpty()) write(g, tr("Ще немає модулів"), px + SIDE + 12, top() + 10, GREY);
+        for (Card card : cards) {
             if (card.y + CARD_H < top() || card.y > bottom()) continue;
             Entry e = card.entry;
             boolean on = e.on.getAsBoolean();
@@ -543,7 +527,6 @@ public final class QMenuScreen extends Screen {
         }
     }
 
-    /** Стрілка: вниз, а для відкритого модуля вправо, у бік панелі. */
     private void arrow(GuiGraphicsExtractor g, int x, int y, boolean opened, int color) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
@@ -597,7 +580,6 @@ public final class QMenuScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    /** Дотик у координатах зменшеного меню. */
     private static MouseButtonEvent scaled(MouseButtonEvent event) {
         return new MouseButtonEvent(event.x() / SCALE, event.y() / SCALE, event.buttonInfo());
     }
@@ -628,9 +610,9 @@ public final class QMenuScreen extends Screen {
             openPanel(preferences);
             return true;
         }
-        for (int i = 0; i < CATEGORIES.length; i++) {
+        for (int i = 0; i < MenuCategories.IDS.length; i++) {
             if (in(mx, my, px + 6, py + 48 + i * 24, SIDE - 12, 21)) {
-                category = CATEGORIES[i];
+                category = MenuCategories.IDS[i];
                 query = "";
                 scroll = 0;
                 open = null;
