@@ -282,7 +282,7 @@ public final class QMenuScreen extends Screen {
 
     private static Setting color(IntSupplier get, IntConsumer set) {
         return button(() -> "Колір: " + COLOR_NAMES[colorIndex(get.getAsInt())],
-                () -> set.accept(COLORS[(colorIndex(get.getAsInt()) + 1) % COLORS.length]));
+                      () -> set.accept(COLORS[(colorIndex(get.getAsInt()) + 1) % COLORS.length]));
     }
 
     private static int colorIndex(int color) {
@@ -417,3 +417,260 @@ public final class QMenuScreen extends Screen {
     private void clampScroll() {
         List<Card> cards = cards();
         int last = cards.isEmpty() ? 0 : cards.get(cards.size() - 1).y + scroll + CARD_H - top();
+        scroll = Math.max(0, Math.min(scroll, last - (bottom() - top())));
+        List<Row> rows = rows();
+        int end = rows.isEmpty() ? 0
+                : rows.get(rows.size() - 1).y + panelScroll + rows.get(rows.size() - 1).h - top();
+        panelScroll = Math.max(0, Math.min(panelScroll, end - (bottom() - top())));
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        // Гру навколо меню не затемнюємо.
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        int[] t = theme();
+        int accent = accent();
+
+        round(g, px, py, pw, ph, 12, t[0]);
+        round(g, px, py, SIDE, ph, 12, t[1]);
+        g.fill(px + SIDE - 12, py, px + SIDE, py + ph, t[1]);
+
+        round(g, px + 10, py + 9, 14, 14, 7, accent);
+        round(g, px + 14, py + 13, 6, 6, 3, t[1]);
+        write(g, "Q VISUAL", px + 29, py + 12, WHITE);
+        write(g, tr("Категорії"), px + 10, py + 31, GREY);
+
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            int y = py + 42 + i * 22;
+            boolean active = query.isEmpty() && CATEGORIES[i].equals(category);
+            if (active) round(g, px + 5, y, SIDE - 10, 20, 6, t[3]);
+            round(g, px + 12, y + 7, 6, 6, 3, DOTS[i]);
+            write(g, tr(TITLES[i]), px + 24, y + 6, active ? WHITE : GREY);
+        }
+
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && ph >= 230) {
+            PlayerFaceExtractor.extractRenderState(g, mc.player.getSkin(), px + 10, py + ph - 22, 14);
+            String name = Modules.enabled("Streamer Mode") ? "Streamer" : mc.player.getName().getString();
+            write(g, fit(name, SIDE - 36), px + 29, py + ph - 19, WHITE);
+        }
+
+        String title = "";
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].equals(category)) title = tr(TITLES[i]);
+        }
+        write(g, fit(title, 78), px + SIDE + 10, py + 13, accent);
+        round(g, px + SIDE + 92, py + 7, Math.max(40, pw - SIDE - 176), 20, 7, t[2]);
+
+        int right = px + pw;
+        round(g, right - 78, py + 7, 22, 20, 6, open == preferences ? accent : t[2]);
+        for (int i = 0; i < 3; i++) round(g, right - 73 + i * 5, py + 16, 3, 3, 1.5f, WHITE);
+        round(g, right - 52, py + 7, 24, 20, 6, t[2]);
+        write(g, new String[]{"UA", "EN", "RU"}[pick("menu.lang", 3)], right - 46, py + 13, accent);
+        round(g, right - 24, py + 7, 18, 20, 6, t[2]);
+        write(g, "×", right - 18, py + 13, WHITE);
+
+        g.enableScissor(px + SIDE, top(), px + pw, bottom());
+        for (Card card : cards()) {
+            if (card.y + CARD_H < top() || card.y > bottom()) continue;
+            Entry e = card.entry;
+            boolean on = e.on.getAsBoolean();
+            round(g, card.x, card.y, card.w, CARD_H, 7, e == open ? t[3] : t[2]);
+            if (on) round(g, card.x + 3, card.y + 7, 2, 12, 1, accent);
+            write(g, fit(tr(e.name), card.w - 60), card.x + 9, card.y + 9, on ? WHITE : GREY);
+            if (!e.settings.isEmpty()) {
+                write(g, e == open ? "‹" : "›", card.x + card.w - 42, card.y + 9, e == open ? accent : GREY);
+            }
+            toggle(g, card.x + card.w - 28, card.y + 7, on);
+        }
+        g.disableScissor();
+
+        if (open != null) {
+            round(g, panelX(), py, sw, ph, 12, t[0]);
+            write(g, fit(tr(open.name), sw - 20), panelX() + 10, py + 13, accent);
+            g.enableScissor(panelX(), top(), panelX() + sw, bottom());
+            for (Row row : rows()) drawRow(g, row, t, accent);
+            g.disableScissor();
+        }
+        super.extractRenderState(g, mouseX, mouseY, delta);
+    }
+
+    private void toggle(GuiGraphicsExtractor g, int x, int y, boolean on) {
+        round(g, x, y, 22, 12, 6, on ? accent() : 0xFF464661);
+        round(g, x + (on ? 12 : 2), y + 2, 8, 8, 4, on ? 0xFFFFFFFF : 0xFFB4B6CC);
+    }
+
+    private void drawRow(GuiGraphicsExtractor g, Row row, int[] t, int accent) {
+        if (row.y + row.h < top() || row.y > bottom()) return;
+        Setting s = row.setting;
+        int x = panelX() + 6, y = row.y, w = sw - 12;
+        round(g, x, y, w, row.h, 7, t[2]);
+
+        String label = s.label.get();
+        int split = label.indexOf(s.set != null ? "  " : ": ");
+        String name = split < 0 ? label : label.substring(0, split);
+        String value = split < 0 ? "" : label.substring(split + 2);
+        write(g, fit(tr(name), w - 20 - (value.isEmpty() ? 26 : widthOf(value))), x + 8, y + 7, WHITE);
+        if (!value.isEmpty()) write(g, value, x + w - 8 - widthOf(value), y + 7, accent);
+
+        if (s.state != null) {
+            toggle(g, x + w - 28, y + 5, s.state.getAsBoolean());
+        } else if (s.set != null) {
+            float part = (s.get.getAsInt() - s.min) / (float) (s.max - s.min);
+            int fill = Math.round((w - 16) * Math.max(0, Math.min(1, part)));
+            round(g, x + 8, y + 21, w - 16, 3, 1.5f, 0xFF464661);
+            if (fill > 0) round(g, x + 8, y + 21, fill, 3, 1.5f, accent);
+            round(g, x + 5 + fill, y + 19, 7, 7, 3.5f, 0xFFFFFFFF);
+        }
+    }
+
+    private void slide(double mx) {
+        double part = Math.max(0, Math.min(1, (mx - panelX() - 14) / (sw - 28)));
+        sliding.set.accept((int) Math.round(sliding.min + part * (sliding.max - sliding.min)));
+    }
+
+    private void save() {
+        island.config.save();
+        hud.config.save();
+        Visuals.save();
+        Profiles.autosave();
+    }
+
+    private static boolean in(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        double mx = event.x(), my = event.y();
+        pressedCard = null;
+        pressedSetting = null;
+        scrolling = false;
+        pressX = mx;
+        pressY = my;
+        pressedButton = event.button();
+
+        int right = px + pw;
+        if (in(mx, my, right - 24, py + 7, 18, 20)) {
+            onClose();
+            return true;
+        }
+        if (in(mx, my, right - 52, py + 7, 24, 20)) {
+            Modules.set("menu.lang", (pick("menu.lang", 3) + 1) % 3);
+            rebuildWidgets();
+            return true;
+        }
+        if (in(mx, my, right - 78, py + 7, 22, 20)) {
+            openPanel(preferences);
+            return true;
+        }
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            if (in(mx, my, px + 5, py + 42 + i * 22, SIDE - 10, 20)) {
+                category = CATEGORIES[i];
+                query = "";
+                scroll = 0;
+                open = null;
+                rebuildWidgets();
+                return true;
+            }
+        }
+        inPanel = open != null && in(mx, my, panelX(), top(), sw, bottom() - top());
+        if (inPanel) {
+            for (Row row : rows()) {
+                if (my >= row.y && my < row.y + row.h) pressedSetting = row.setting;
+            }
+            if (pressedSetting != null && pressedSetting.set != null) {
+                sliding = pressedSetting;
+                slide(mx);
+            }
+            return true;
+        }
+        if (in(mx, my, px + SIDE, top(), pw - SIDE, bottom() - top())) {
+            for (Card card : cards()) {
+                if (in(mx, my, card.x, card.y, card.w, CARD_H)) pressedCard = card.entry;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (sliding != null) {
+            slide(event.x());
+            return true;
+        }
+        if (scrolling || Math.abs(event.y() - pressY) > 4) {
+            scrolling = true;
+            if (inPanel) panelScroll -= (int) Math.round(dy);
+            else scroll -= (int) Math.round(dy);
+            clampScroll();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (sliding != null) {
+            sliding = null;
+            save();
+        } else if (!scrolling && pressedSetting != null) {
+            if (pressedSetting.click != null) {
+                pressedSetting.click.run();
+                save();
+            }
+        } else if (!scrolling && pressedCard != null) {
+            activate(pressedCard);
+        }
+        pressedCard = null;
+        pressedSetting = null;
+        return super.mouseReleased(event);
+    }
+
+    private void activate(Entry entry) {
+        for (Card card : cards()) {
+            if (card.entry != entry) continue;
+            boolean arrow = pressX >= card.x + card.w - 50 && pressX < card.x + card.w - 30;
+            if (!entry.settings.isEmpty()
+                    && (arrow || pressedButton == InputConstants.MOUSE_BUTTON_RIGHT)) {
+                openPanel(entry);
+            } else {
+                entry.toggle.run();
+                save();
+            }
+            return;
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        if (open != null && mx >= panelX()) panelScroll -= (int) Math.round(dy * 20);
+        else scroll -= (int) Math.round(dy * 20);
+        clampScroll();
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == InputConstants.KEY_RSHIFT) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        save();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
