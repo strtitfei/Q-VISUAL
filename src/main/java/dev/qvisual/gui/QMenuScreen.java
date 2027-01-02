@@ -50,17 +50,12 @@ public final class QMenuScreen extends Screen {
     private static final String[] ACCENT_NAMES =
             {"фіолетовий", "синій", "зелений", "рожевий", "золотий", "червоний"};
 
-    private static final int[] COLORS = {0xF4F5FA, 0xB8BCC4, 0x8B5CF6, 0x60A5FA, 0x4ADE80, 0xF87171};
-    private static final String[] COLOR_NAMES =
-            {"білий", "сріблястий", "фіолетовий", "синій", "зелений", "червоний"};
-
     private static final int WHITE = 0xFFF1F2F8, GREY = 0xFF9A9CB4;
     private static final int SIDE = 104, HEAD = 36, CARD_H = 25, PANEL_W = 184;
 
     private static final Map<String, String[]> WORDS = new HashMap<>();
     private static final Map<Long, Identifier> CORNERS = new HashMap<>();
     private static float zoom = 1f;
-    private static int liveAccent = 0xFF8B7CF6;
 
     static {
         word("Все", "All", "Все");
@@ -93,6 +88,7 @@ public final class QMenuScreen extends Screen {
         word("Скинути позицію", "Reset position", "Сбросить позицию");
         word("Ховати в чаті", "Hide in chat", "Скрывать в чате");
         word("Колір", "Color", "Цвет");
+        word("Готово", "Done", "Готово");
         word("Вид", "Type", "Вид");
         word("Форма", "Shape", "Форма");
         word("Звук", "Sound", "Звук");
@@ -120,13 +116,22 @@ public final class QMenuScreen extends Screen {
         WORDS.put(ua, new String[]{ua, en, ru});
     }
 
-    private static String tr(String ua) {
+    static String tr(String ua) {
         String[] found = WORDS.get(ua);
         return found == null ? ua : found[Math.floorMod(Modules.get("menu.lang", 0), 3)];
     }
 
+    /** max менше за min означає колір; state це перемикач; set без кольору це повзунок. */
     private record Setting(Supplier<String> label, int min, int max, IntSupplier get, IntConsumer set,
-                           Runnable click, BooleanSupplier state) {}
+                           Runnable click, BooleanSupplier state) {
+        boolean isColor() {
+            return get != null && max < min;
+        }
+
+        boolean isSlider() {
+            return set != null && !isColor();
+        }
+    }
 
     private record Entry(String category, String name, BooleanSupplier on, Runnable toggle,
                          List<Setting> settings) {}
@@ -141,13 +146,13 @@ public final class QMenuScreen extends Screen {
     private final Entry preferences;
     private final IslandRenderer island;
     private final HudRenderer hud;
+    private final ColorPicker picker = new ColorPicker();
     private final Map<Object, Float> knobs = new HashMap<>();
     private String category = "All", query = "";
     private Entry open, drawn;
     private EditBox search;
     private int px, py, pw, ph;
 
-    // Анімації.
     private long lastFrame = System.nanoTime();
     private float openTime, panelTime, tabAge, panelAge, indicator, arrowTurn;
     private float scroll, shownScroll, panelScroll, shownPanelScroll;
@@ -157,7 +162,7 @@ public final class QMenuScreen extends Screen {
     private Setting pressedSetting, sliding;
     private int pressedButton;
     private double pressX, pressY;
-    private boolean scrolling, inPanel;
+    private boolean scrolling, inPanel, inPicker;
 
     public QMenuScreen(IslandRenderer island, HudRenderer hud) {
         super(Component.literal("Q VISUAL"));
@@ -165,7 +170,9 @@ public final class QMenuScreen extends Screen {
         this.hud = hud;
 
         preferences = new Entry("", "Налаштування", () -> true, () -> {}, List.of(
-                color(() -> Modules.get("menu.rgb", 0x8B7CF6), n -> Modules.set("menu.rgb", n)),
+                button(() -> "Акцент: " + ACCENT_NAMES[pick("menu.accent", ACCENTS.length)],
+                        () -> Modules.set("menu.accent", (pick("menu.accent", ACCENTS.length) + 1)
+                                % ACCENTS.length)),
                 button(() -> "Тема: " + THEME_NAMES[pick("menu.theme", THEMES.length)],
                         () -> Modules.set("menu.theme", (pick("menu.theme", THEMES.length) + 1)
                                 % THEMES.length))));
@@ -256,7 +263,10 @@ public final class QMenuScreen extends Screen {
         entries.add(new Entry("Visuals", "Trails", () -> v.trails, () -> v.trails = !v.trails,
                 List.of(
                         slider("Кількість", 1, 6, () -> v.trailCount, n -> v.trailCount = n),
-                        color(() -> v.trailColor, n -> v.trailColor = n))));
+                        button(() -> "Колір: " + Visuals.TRAIL_NAMES[
+                                        Math.floorMod(v.trailType, Visuals.TRAIL_NAMES.length)],
+                                () -> v.trailType = Math.floorMod(v.trailType + 1,
+                                        Visuals.TRAIL_NAMES.length)))));
     }
 
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
@@ -272,15 +282,7 @@ public final class QMenuScreen extends Screen {
     }
 
     private static Setting color(IntSupplier get, IntConsumer set) {
-        return button(() -> "Колір: " + COLOR_NAMES[colorIndex(get.getAsInt())],
-                () -> set.accept(COLORS[(colorIndex(get.getAsInt()) + 1) % COLORS.length]));
-    }
-
-    private static int colorIndex(int color) {
-        for (int i = 0; i < COLORS.length; i++) {
-            if (COLORS[i] == color) return i;
-        }
-        return 0;
+        return new Setting(() -> "Колір", 0, -1, get, set, null, null);
     }
 
     private static int pick(String key, int size) {
@@ -288,12 +290,12 @@ public final class QMenuScreen extends Screen {
     }
 
     private static int accent() {
-        return liveAccent;
+        return ACCENTS[pick("menu.accent", ACCENTS.length)];
     }
 
     private static int[] theme() {
         return THEMES[pick("menu.theme", THEMES.length)];
-        }
+    }
 
     public static Component text(String value) {
         if (hasFont == null) {
@@ -372,7 +374,6 @@ public final class QMenuScreen extends Screen {
         return Math.max(0f, Math.min(1f, v));
     }
 
-    /** Швидкий старт і м'яке завершення. */
     private static float ease(float t) {
         float inv = 1f - clamp(t);
         return 1f - inv * inv * inv;
@@ -391,7 +392,6 @@ public final class QMenuScreen extends Screen {
     }
 
     private void animate() {
-        if (!inPicker) liveAccent = 0xFF000000 | Modules.get("menu.rgb", 0x8B7CF6);
         long now = System.nanoTime();
         float dt = Math.min(0.05f, (now - lastFrame) / 1e9f);
         lastFrame = now;
@@ -461,6 +461,7 @@ public final class QMenuScreen extends Screen {
     }
 
     private void openPanel(Entry entry) {
+        picker.close();
         open = open == entry ? null : entry;
         if (open != null) {
             drawn = open;
@@ -495,7 +496,6 @@ public final class QMenuScreen extends Screen {
         int i = 0;
         for (Entry e : entries) {
             if (!matches(e)) continue;
-            // Картки з'їжджаються по черзі.
             float appear = ease((tabAge - Math.min(i, 14) * 0.02f) / 0.25f);
             int slide = Math.round((1f - appear) * 40);
             cards.add(new Card(e, gridX + (i % cols) * (w + 5) + slide,
@@ -505,13 +505,17 @@ public final class QMenuScreen extends Screen {
         return cards;
     }
 
+    private static int rowHeight(Setting s) {
+        return s.isSlider() ? 31 : 23;
+    }
+
     private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
         if (drawn == null) return rows;
         int y = top() - Math.round(shownPanelScroll);
         int i = 0;
         for (Setting s : drawn.settings) {
-            int h = s.set != null ? 31 : 23;
+            int h = rowHeight(s);
             float appear = ease((panelAge - 0.06f - Math.min(i++, 12) * 0.025f) / 0.22f);
             rows.add(new Row(s, panelX() + 6 + Math.round((1f - appear) * 30), y, h));
             y += h + 4;
@@ -530,7 +534,7 @@ public final class QMenuScreen extends Screen {
 
         int panel = 0;
         if (drawn != null) {
-            for (Setting s : drawn.settings) panel += (s.set != null ? 31 : 23) + 4;
+            for (Setting s : drawn.settings) panel += rowHeight(s) + 4;
         }
         panelScroll = Math.max(0, Math.min(panelScroll, panel - 4 - (bottom() - top())));
     }
@@ -560,6 +564,12 @@ public final class QMenuScreen extends Screen {
         g.pose().translate(-cx, -cy);
         draw(g);
         super.extractRenderState(g, Math.round(mouseX / SCALE), Math.round(mouseY / SCALE), delta);
+        if (picker.isOpen()) {
+            g.nextStratum();
+            int x = Math.max(4, panelX() - ColorPicker.W - 6);
+            int y = py + (ph - ColorPicker.H) / 2;
+            picker.draw(g, font, x, y, theme()[1]);
+        }
         g.pose().popMatrix();
         zoom = 1f;
     }
@@ -568,7 +578,6 @@ public final class QMenuScreen extends Screen {
         int[] t = theme();
         int accent = accent();
 
-        // Панель малюється першою, щоб виїжджати з-під головного вікна.
         if (drawn != null && panelTime > 0f) {
             int x = panelX();
             round(g, x, py, PANEL_W, ph, 13, t[0]);
@@ -594,7 +603,7 @@ public final class QMenuScreen extends Screen {
             boolean active = query.isEmpty() && MenuCategories.IDS[i].equals(category);
             round(g, px + 14, y + 7, 7, 7, 3.5f, MenuCategories.DOTS[i]);
             write(g, tr(MenuCategories.TITLES[i]), px + 27, y + 7, active ? WHITE : GREY);
-            }
+        }
 
         var mc = Minecraft.getInstance();
         if (mc.player != null && ph >= 245) {
@@ -633,7 +642,6 @@ public final class QMenuScreen extends Screen {
         g.disableScissor();
     }
 
-    /** turn 0 означає стрілку вниз, 1 вправо, у бік панелі. */
     private void arrow(GuiGraphicsExtractor g, int x, int y, float turn, int color) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
@@ -658,8 +666,18 @@ public final class QMenuScreen extends Screen {
         int x = row.x, y = row.y, w = PANEL_W - 12;
         round(g, x, y, w, row.h, 7, t[2]);
 
+        if (s.isColor()) {
+            int color = s.get.getAsInt() & 0xFFFFFF;
+            String hex = String.format("#%06X", color);
+            write(g, tr("Колір"), x + 8, y + 8, WHITE);
+            write(g, hex, x + w - 26 - widthOf(hex), y + 8, GREY);
+            g.fill(x + w - 20, y + 5, x + w - 7, y + 18, 0xFFFFFFFF);
+            g.fill(x + w - 19, y + 6, x + w - 8, y + 17, 0xFF000000 | color);
+            return;
+        }
+
         String label = s.label.get();
-        int split = label.indexOf(s.set != null ? "  " : ": ");
+        int split = label.indexOf(s.isSlider() ? "  " : ": ");
         String name = split < 0 ? label : label.substring(0, split);
         String value = split < 0 ? "" : label.substring(split + 2);
         write(g, fit(tr(name), w - 20 - (value.isEmpty() ? 26 : widthOf(value))), x + 8, y + 8, WHITE);
@@ -667,7 +685,7 @@ public final class QMenuScreen extends Screen {
 
         if (s.state != null) {
             toggle(g, x + w - 28, y + 6, s);
-        } else if (s.set != null) {
+        } else if (s.isSlider()) {
             float part = (s.get.getAsInt() - s.min) / (float) (s.max - s.min);
             int fill = Math.round((w - 16) * clamp(part));
             round(g, x + 8, y + 22, w - 16, 3, 1.5f, 0xFF464661);
@@ -705,11 +723,19 @@ public final class QMenuScreen extends Screen {
         pressedCard = null;
         pressedSetting = null;
         scrolling = false;
+        inPicker = false;
         pressX = event.x();
         pressY = event.y();
         pressedButton = event.button();
-        if (super.mouseClicked(event, doubleClick)) return true;
         double mx = event.x(), my = event.y();
+
+        if (picker.isOpen()) {
+            inPicker = picker.click(mx, my);
+            if (!inPicker) picker.close();
+            save();
+            return true;
+        }
+        if (super.mouseClicked(event, doubleClick)) return true;
 
         int right = px + pw;
         if (in(mx, my, right - 26, py + 8, 19, 21)) {
@@ -741,7 +767,7 @@ public final class QMenuScreen extends Screen {
             for (Row row : rows()) {
                 if (my >= row.y && my < row.y + row.h) pressedSetting = row.setting;
             }
-            if (pressedSetting != null && pressedSetting.set != null) {
+            if (pressedSetting != null && pressedSetting.isSlider()) {
                 sliding = pressedSetting;
                 slide(mx);
             }
@@ -759,6 +785,10 @@ public final class QMenuScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent raw, double dx, double dy) {
         MouseButtonEvent event = scaled(raw);
+        if (inPicker) {
+            picker.drag(event.x(), event.y());
+            return true;
+        }
         if (sliding != null) {
             slide(event.x());
             return true;
@@ -776,11 +806,17 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent raw) {
-        if (sliding != null) {
+        if (inPicker) {
+            inPicker = false;
+            picker.release();
+            save();
+        } else if (sliding != null) {
             sliding = null;
             save();
         } else if (!scrolling && pressedSetting != null) {
-            if (pressedSetting.click != null) {
+            if (pressedSetting.isColor()) {
+                picker.open(pressedSetting.get, pressedSetting.set);
+            } else if (pressedSetting.click != null) {
                 pressedSetting.click.run();
                 save();
             }
@@ -810,6 +846,7 @@ public final class QMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        if (picker.isOpen()) return true;
         if (open != null && mx / SCALE >= panelX()) panelScroll -= (float) (dy * 30);
         else scroll -= (float) (dy * 30);
         clampScroll();
@@ -825,9 +862,9 @@ public final class QMenuScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    /** Спершу анімація закриття, сам екран закриється в tick(). */
     @Override
     public void onClose() {
+        picker.close();
         closing = true;
     }
 
