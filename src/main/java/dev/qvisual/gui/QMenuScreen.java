@@ -60,6 +60,7 @@ public final class QMenuScreen extends Screen {
     private static final Map<String, String[]> WORDS = new HashMap<>();
     private static final Map<Long, Identifier> CORNERS = new HashMap<>();
     private static float zoom = 1f;
+    private static int liveAccent = 0xFF8B7CF6;
 
     static {
         word("Все", "All", "Все");
@@ -164,9 +165,7 @@ public final class QMenuScreen extends Screen {
         this.hud = hud;
 
         preferences = new Entry("", "Налаштування", () -> true, () -> {}, List.of(
-                button(() -> "Акцент: " + ACCENT_NAMES[pick("menu.accent", ACCENTS.length)],
-                        () -> Modules.set("menu.accent", (pick("menu.accent", ACCENTS.length) + 1)
-                                % ACCENTS.length)),
+                color(() -> Modules.get("menu.rgb", 0x8B7CF6), n -> Modules.set("menu.rgb", n)),
                 button(() -> "Тема: " + THEME_NAMES[pick("menu.theme", THEMES.length)],
                         () -> Modules.set("menu.theme", (pick("menu.theme", THEMES.length) + 1)
                                 % THEMES.length))));
@@ -257,10 +256,7 @@ public final class QMenuScreen extends Screen {
         entries.add(new Entry("Visuals", "Trails", () -> v.trails, () -> v.trails = !v.trails,
                 List.of(
                         slider("Кількість", 1, 6, () -> v.trailCount, n -> v.trailCount = n),
-                        button(() -> "Колір: " + Visuals.TRAIL_NAMES[
-                                        Math.floorMod(v.trailType, Visuals.TRAIL_NAMES.length)],
-                                () -> v.trailType = Math.floorMod(v.trailType + 1,
-                                        Visuals.TRAIL_NAMES.length)))));
+                        color(() -> v.trailColor, n -> v.trailColor = n))));
     }
 
     private static Setting slider(String name, int min, int max, IntSupplier get, IntConsumer set) {
@@ -292,7 +288,7 @@ public final class QMenuScreen extends Screen {
     }
 
     private static int accent() {
-        return ACCENTS[pick("menu.accent", ACCENTS.length)];
+        return liveAccent;
     }
 
     private static int[] theme() {
@@ -395,6 +391,7 @@ public final class QMenuScreen extends Screen {
     }
 
     private void animate() {
+        if (!inPicker) liveAccent = 0xFF000000 | Modules.get("menu.rgb", 0x8B7CF6);
         long now = System.nanoTime();
         float dt = Math.min(0.05f, (now - lastFrame) / 1e9f);
         lastFrame = now;

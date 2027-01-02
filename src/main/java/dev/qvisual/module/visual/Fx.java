@@ -119,7 +119,7 @@ public final class Fx {
                 int count = Math.max(1, Math.min(6, data.trailCount)) * 2;
                 for (int i = 0; i < count; i++) {
                     spark(previous.lerp(now, i / (double) count), Vec3.ZERO, 0, 0.11f, 0.7f,
-                            color(data.trailType));
+                            (data.trailColor & 0xFFFFFF));
                 }
             }
         }

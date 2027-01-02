@@ -22,7 +22,7 @@ public final class Visuals {
         public boolean hitSound = false, hitBubble = false;
         public int soundType = 0, soundVolume = 70, bubbleType = 0, bubbleCount = 20;
         public boolean time = false, trails = false;
-        public int hour = 12, trailType = 0, trailCount = 2;
+        public int hour = 12, trailType = 0, trailCount = 2, trailColor = 0x8B5CF6;
     }
 
     /** Кольори сліду, їх показує меню. */
