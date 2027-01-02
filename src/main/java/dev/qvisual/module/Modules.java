@@ -126,4 +126,9 @@ public final class Modules {
         return new Option(() -> label + ": " + names[Math.floorMod(get(key, 0), names.length)],
                 0, 0, null, null, () -> set(key, Math.floorMod(get(key, 0) + 1, names.length)));
     }
+
+    /** Колір з палітри: max менше за min означає для меню, що це колір. */
+    public static Option color(String key, int fallback) {
+        return new Option(() -> "Колір", 0, -1, () -> get(key, fallback), v -> set(key, v), null);
+    }
 }
