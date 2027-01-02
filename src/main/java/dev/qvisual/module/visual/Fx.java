@@ -43,7 +43,7 @@ public final class Fx {
         Modules.add("Visuals", BOOM,
                 Modules.slider("fx.boom.count", "Іскри", 10, 80, 40),
                 Modules.slider("fx.boom.size", "Сила %", 30, 250, 100),
-                Modules.choice("fx.boom.color", "Колір", COLOR_NAMES));
+                Modules.color("fx.boom.rgb", 0x8B5CF6));
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             long now = System.currentTimeMillis();
@@ -90,7 +90,7 @@ public final class Fx {
     }
 
     private static void explode(Vec3 pos) {
-        int color = color(Modules.get("fx.boom.color", 0));
+        int color = Modules.get("fx.boom.rgb", 0x8B5CF6) & 0xFFFFFF;
         double power = Modules.get("fx.boom.size", 100) / 100.0;
         for (int i = 0; i < Modules.get("fx.boom.count", 40); i++) {
             Vec3 direction = random(1).normalize().scale((2 + RANDOM.nextDouble() * 3) * power);
@@ -126,7 +126,7 @@ public final class Fx {
         previous = now;
 
         if (Modules.enabled("World Particles")) {
-            int color = color(Modules.get("wp.type", 0));
+            int color = Modules.get("wp.rgb", 0x8B5CF6) & 0xFFFFFF;
             for (int i = 0; i < Modules.get("wp.count", 3); i++) {
                 Vec3 offset = new Vec3((RANDOM.nextDouble() - 0.5) * 20,
                         RANDOM.nextDouble() * 6, (RANDOM.nextDouble() - 0.5) * 20);
