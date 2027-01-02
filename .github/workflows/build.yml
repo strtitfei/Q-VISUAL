@@ -1,11 +1,60 @@
 name: build
 on: [push, workflow_dispatch]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Palette for trails and accent
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path('src/main/java/dev/qvisual')
+
+          def patch(code, pattern, new, done):
+              if done in code:
+                  return code
+              code, count = re.subn(pattern, lambda m: new, code, count=1, flags=re.S)
+              if count != 1:
+                  raise SystemExit('NOT FOUND: ' + pattern)
+              return code
+
+          path = root / 'module/visual/Visuals.java'
+          code = path.read_text()
+          code = patch(code, r'trailCount = 2;', 'trailCount = 2, trailColor = 0x8B5CF6;', 'trailColor')
+          path.write_text(code)
+
+          path = root / 'module/visual/Fx.java'
+          code = path.read_text()
+          code = patch(code, r'color\(data\.trailType\)', '(data.trailColor & 0xFFFFFF)', 'data.trailColor')
+          path.write_text(code)
+
+          path = root / 'gui/QMenuScreen.java'
+          code = path.read_text()
+          code = patch(code,
+              r'button\(\(\) -> "Колір: " \+ Visuals\.TRAIL_NAMES.*?v\.trailType \+ 1,\s*Visuals\.TRAIL_NAMES\.length\)\)',
+              'color(() -> v.trailColor, n -> v.trailColor = n)', 'v.trailColor')
+          code = patch(code,
+              r'button\(\(\) -> "Акцент: ".*?%\s*ACCENTS\.length\)\),',
+              'color(() -> Modules.get("menu.rgb", 0x8B7CF6), n -> Modules.set("menu.rgb", n)),',
+              'Modules.get("menu.rgb"')
+          if 'liveAccent' not in code:
+              code = patch(code, r'private static float zoom = 1f;',
+                  'private static float zoom = 1f;\n    private static int liveAccent = 0xFF8B7CF6;', '\0')
+              code = patch(code, r'return ACCENTS\[pick\("menu\.accent", ACCENTS\.length\)\];',
+                  'return liveAccent;', '\0')
+              code = patch(code, r'private void animate\(\) \{',
+                  'private void animate() {\n        if (!inPicker) liveAccent = 0xFF000000 | Modules.get("menu.rgb", 0x8B7CF6);', '\0')
+          path.write_text(code)
+          PY
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A src
+          git diff --cached --quiet || (git commit -m "Palette for trails and accent" && git push)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,44 +67,3 @@ jobs:
         with:
           name: q-visual-26.3
           path: build/libs/*.jar
-
-  api:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 9.6.0
-      - run: |
-          cat >> build.gradle <<'EOF'
-          tasks.register('printCp') {
-              doLast { file('cp.txt').text = sourceSets.main.compileClasspath.asPath }
-          }
-          EOF
-          gradle printCp
-          python3 - <<'EOF'
-          import re, subprocess, zipfile
-          jars = [p for p in open('cp.txt').read().split(':') if p.endswith('.jar')]
-          classes = set()
-          for jar in jars:
-              z = zipfile.ZipFile(jar)
-              for e in z.namelist():
-                  if not (e.startswith('net/minecraft/client/') and e.endswith('.class')):
-                      continue
-                  name = e[:-6].split('/')[-1]
-                  if '$' in name or not re.search('Renderer|Hand|FirstPerson|HeldItem', name):
-                      continue
-                  if b'net/minecraft/world/InteractionHand' in z.read(e):
-                      classes.add(e[:-6].replace('/', '.'))
-          out = subprocess.run(['javap', '-p', '-classpath', ':'.join(jars)] + sorted(classes),
-                               capture_output=True, text=True)
-          open('api3.txt', 'w').write(out.stdout + out.stderr)
-          EOF
-      - uses: actions/upload-artifact@v4
-        with:
-          name: api3
-          path: api3.txt
