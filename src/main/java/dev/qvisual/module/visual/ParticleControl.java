@@ -17,7 +17,6 @@ import java.util.Random;
 
 public final class ParticleControl {
     private static final String NAME = "Particles";
-    private static final int[] COLORS = {0x8B5CF6, 0x38BDF8, 0xFBBF24, 0xF43F5E, 0x4ADE80, 0xF4F5FA};
 
     private static final class Piece {
         Vec3 pos, velocity;
@@ -35,8 +34,7 @@ public final class ParticleControl {
     public static void register() {
         Modules.add("Visuals", NAME,
                 Modules.choice("hp.shape", "Форма", "зірки", "серця", "кристали"),
-                Modules.choice("hp.color", "Колір",
-                        "фіолетовий", "синій", "золотий", "червоний", "зелений", "білий"),
+                Modules.color("hp.rgb", 0x8B5CF6),
                 Modules.slider("hp.count", "Кількість", 3, 40, 14),
                 Modules.slider("hp.size", "Розмір %", 30, 300, 100));
 
@@ -72,7 +70,7 @@ public final class ParticleControl {
                     Math.sin(angle) * speed);
             p.life = 0.7f + RANDOM.nextFloat() * 0.6f;
             p.size = 0.09f * Modules.get("hp.size", 100) / 100f;
-            p.color = COLORS[Math.floorMod(Modules.get("hp.color", 0), COLORS.length)];
+            p.color = Modules.get("hp.rgb", 0x8B5CF6) & 0xFFFFFF;
             p.shape = Math.floorMod(Modules.get("hp.shape", 0), 3);
             PIECES.add(p);
         }
@@ -96,7 +94,6 @@ public final class ParticleControl {
         });
     }
 
-    /** Точка контуру фігури (i з n) на площині, повернутій до камери. */
     private static double[] outline(int shape, int i, int n) {
         double a = Math.PI * 2 * i / n;
         if (shape == 0) {
@@ -124,7 +121,6 @@ public final class ParticleControl {
                 double[] a = outline(p.shape, i, n), b = outline(p.shape, (i + 1) % n, n);
                 Vec3 first = center.add(right.scale(a[0])).add(up.scale(a[1]));
                 Vec3 second = center.add(right.scale(b[0])).add(up.scale(b[1]));
-                // Трикутник у вигляді чотирикутника, з обох боків.
                 for (Vec3 v : new Vec3[]{center, first, second, second, second, second, first, center}) {
                     buffer.addVertex(pose, (float) v.x, (float) v.y, (float) v.z).setColor(color);
                 }
