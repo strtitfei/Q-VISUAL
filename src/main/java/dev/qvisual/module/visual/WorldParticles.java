@@ -9,6 +9,6 @@ public final class WorldParticles {
     public static void register() {
         Modules.add("Visuals", "World Particles",
                 Modules.slider("wp.count", "Кількість", 1, 8, 3),
-                Modules.choice("wp.type", "Колір", Fx.COLOR_NAMES));
+                Modules.color("wp.rgb", 0x8B5CF6));
     }
 }
