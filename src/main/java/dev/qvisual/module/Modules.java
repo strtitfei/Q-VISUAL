@@ -2,6 +2,7 @@ package dev.qvisual.module;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.qvisual.gui.Dropdown;
 import dev.qvisual.module.utility.ItemScroller;
 import dev.qvisual.module.utility.LockSlot;
 import dev.qvisual.module.utility.PickupLogger;
@@ -67,6 +68,7 @@ public final class Modules {
             if (dirty && ++ticks >= 20) save();
         });
 
+        Dropdown.register();
         WorldParticles.register();
         TotemTracker.register();
         PickupLogger.register();
@@ -122,12 +124,13 @@ public final class Modules {
                 () -> get(key, fallback), v -> set(key, v), null);
     }
 
+    /** Вибір з випадаючого списку. */
     public static Option choice(String key, String label, String... names) {
         return new Option(() -> label + ": " + names[Math.floorMod(get(key, 0), names.length)],
-                0, 0, null, null, () -> set(key, Math.floorMod(get(key, 0) + 1, names.length)));
+                0, 0, null, null,
+                () -> Dropdown.open(label, names, () -> get(key, 0), v -> set(key, v)));
     }
 
-    /** Колір з палітри: max менше за min означає для меню, що це колір. */
     public static Option color(String key, int fallback) {
         return new Option(() -> "Колір", 0, -1, () -> get(key, fallback), v -> set(key, v), null);
     }
